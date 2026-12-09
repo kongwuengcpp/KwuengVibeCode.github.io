@@ -213,6 +213,13 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
   const isOverSizeLimit =
     estimatedBytes > MAX_EXAM_DOC_BYTES || questions.length > MAX_QUESTIONS;
 
+  const capacityBadgeClass =
+    usageRatio > 1 || questions.length > MAX_QUESTIONS
+      ? 'bg-rose-50 border-rose-200 text-rose-700'
+      : usageRatio > 0.7
+      ? 'bg-amber-50 border-amber-200 text-amber-800'
+      : 'bg-emerald-50 border-emerald-200 text-emerald-700';
+
   const handleTitleChangeWithAutoSubject = (nextTitle: string) => {
     setTitle(nextTitle);
     const inferred = inferSubjectFromText(nextTitle);
@@ -347,7 +354,8 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
       ? selectedFileName.replace(/\.(docx|pdf|txt)$/i, '').replace(/[_-]+/g, ' ')
       : `Đề thi số hoá (${result.questions.length} câu)`;
     setTitle(nextTitle);
-    const inferred = inferSubjectFromText(nextTitle) || inferSubjectFromText(sourceText.slice(0, 300));
+    const inferred =
+      inferSubjectFromText(nextTitle) || inferSubjectFromText(sourceText.slice(0, 300));
     if (inferred) {
       setCategory(inferred);
     }
@@ -563,48 +571,55 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
   };
 
   return (
-    <div className="min-h-screen bg-[#f8fafc] flex flex-col">
-      {/* Top Bar matching Homepage & Thư Viện Đề Thi */}
-      <header className="bg-white border-b border-slate-200 px-3 sm:px-6 py-2.5 sm:py-3.5 sticky top-0 z-30">
+    <div className="min-h-screen app-canvas flex flex-col">
+      {/* Top Bar */}
+      <header className="app-header px-3 sm:px-6 py-2.5 sm:py-3 sticky top-0 z-30">
         <div className="max-w-[1440px] mx-auto flex items-center justify-between gap-2 sm:gap-3">
           <div className="flex items-center gap-2.5 sm:gap-3 min-w-0">
-            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-blue-50 border border-blue-100 text-[#2563eb] flex items-center justify-center shrink-0">
+            <div className="w-9 h-9 sm:w-10 sm:h-10 rounded-xl bg-[var(--accent-tint)] border border-[var(--accent-border)] text-[var(--accent-text)] flex items-center justify-center shrink-0">
               <Box className="w-5 h-5" />
             </div>
             <div className="min-w-0">
               <div className="flex items-center gap-2">
-                <h1 className="text-sm sm:text-lg font-extrabold text-slate-900 tracking-tight truncate">
+                <h1 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)] tracking-tight truncate">
                   {editingExam ? 'Chỉnh Sửa Đề Thi' : 'Công Cụ Tạo Đề Thi'}
                 </h1>
-                <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-md bg-blue-50 text-[#2563eb] border border-blue-200 text-[11px] font-bold shrink-0">
-                  ADMIN
+                <span className="hidden sm:inline text-[11px] font-bold uppercase tracking-wider text-[var(--accent-text)] shrink-0">
+                  · Admin
                 </span>
               </div>
-              <p className="text-[11px] sm:text-xs text-slate-500 font-medium truncate">
-                {branding.title} · {branding.subtitle.split(/\r?\n/)[0]}
+              <p className="text-[11px] sm:text-xs text-[var(--text-muted)] font-medium truncate">
+                {branding.title}
+                {branding.subtitle && (
+                  <>
+                    <span className="mx-1.5 opacity-60">·</span>
+                    <span>{branding.subtitle.split(/\r?\n/)[0]}</span>
+                  </>
+                )}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-1.5 sm:gap-2.5 shrink-0">
+          <div className="flex items-center gap-1.5 sm:gap-2 shrink-0">
             {mode === 'manual' && (
               <>
                 <span
-                  className={`hidden md:inline-flex items-center px-2.5 py-1 rounded-lg border text-[11px] font-bold tabular-nums ${
-                    usageRatio > 1 || questions.length > MAX_QUESTIONS
-                      ? 'bg-rose-50 border-rose-200 text-rose-700'
-                      : usageRatio > 0.7
-                      ? 'bg-amber-50 border-amber-200 text-amber-800'
-                      : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                  }`}
+                  className={`hidden md:inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border font-mono-num text-[11px] font-bold ${capacityBadgeClass}`}
                 >
-                  Dung lượng đề: {estimatedKb} KB / {maxKb} KB
+                  {isOverSizeLimit ? (
+                    <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                  ) : (
+                    <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                  )}
+                  <span>
+                    {estimatedKb}/{maxKb} KB
+                  </span>
                 </span>
                 <button
                   type="button"
                   disabled={isSaving || isOverSizeLimit}
                   onClick={() => void handleFinalSave(false)}
-                  className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer whitespace-nowrap"
+                  className="app-btn-primary inline-flex items-center gap-1.5 px-3 sm:px-4 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
                   <Save className="w-3.5 h-3.5" />
                   <span>{isSaving ? 'Đang lưu...' : 'Lưu đề thi'}</span>
@@ -613,9 +628,9 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   type="button"
                   disabled={isSaving || isOverSizeLimit}
                   onClick={() => void handleFinalSave(true)}
-                  className="hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+                  className="app-btn-secondary hidden sm:inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer whitespace-nowrap"
                 >
-                  <Play className="w-3.5 h-3.5 text-[#2563eb]" />
+                  <Play className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                   <span>{isSaving ? 'Đang lưu...' : 'Lưu & Làm bài ngay'}</span>
                 </button>
               </>
@@ -627,7 +642,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                 onClick={onToggleDarkMode}
                 aria-label={darkMode ? 'Chuyển sang chế độ sáng' : 'Chuyển sang chế độ tối'}
                 title={darkMode ? 'Chế độ sáng' : 'Chế độ tối'}
-                className="w-8 h-8 sm:w-9 sm:h-9 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-slate-600 hover:text-slate-900 flex items-center justify-center transition-colors cursor-pointer shrink-0"
+                className="app-btn-secondary w-9 h-9 rounded-xl flex items-center justify-center cursor-pointer shrink-0"
               >
                 {darkMode ? (
                   <Sun className="w-4 h-4 text-amber-400" />
@@ -640,25 +655,30 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
             <button
               type="button"
               onClick={onCancel}
-              className="inline-flex items-center gap-1.5 px-3 sm:px-4 py-1.5 sm:py-2 rounded-xl bg-slate-100 hover:bg-slate-200/80 text-slate-700 text-xs font-bold transition-colors cursor-pointer whitespace-nowrap"
+              className="app-btn-secondary inline-flex items-center gap-1.5 px-3 sm:px-3.5 py-2 rounded-xl text-xs font-bold uppercase tracking-wide cursor-pointer whitespace-nowrap"
             >
               <ArrowLeft className="w-3.5 h-3.5" />
-              <span>QUAY LẠI</span>
+              <span>Quay lại</span>
             </button>
           </div>
         </div>
       </header>
 
       <main className="max-w-[1440px] w-full mx-auto px-3 sm:px-6 py-4 sm:py-6 flex-1">
-        <div className="flex flex-col lg:flex-row items-start gap-4 sm:gap-6">
+        <div className="flex flex-col lg:flex-row items-start gap-5 sm:gap-6">
           {/* Left Sidebar Navigation */}
-          <aside className="w-full lg:w-[290px] shrink-0 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 p-4 sm:p-6 shadow-md shadow-slate-200/40 space-y-3.5 sm:space-y-5">
+          <aside className="app-card w-full lg:w-[290px] shrink-0 rounded-2xl p-4 sm:p-5 space-y-3.5 sm:space-y-4">
             <div className="hidden lg:block">
               <div className="flex items-center gap-2">
-                <span className="w-1.5 h-5 bg-[#2563eb] rounded-full" aria-hidden="true" />
-                <h2 className="text-base font-extrabold text-slate-900">Chế Độ Tạo Đề</h2>
+                <span
+                  className="w-1 h-4 bg-[var(--accent-primary)] rounded-full"
+                  aria-hidden="true"
+                />
+                <h2 className="text-sm font-extrabold uppercase tracking-wider text-[var(--text-primary)]">
+                  Chế Độ Tạo Đề
+                </h2>
               </div>
-              <p className="text-xs text-slate-500 mt-1">
+              <p className="text-xs text-[var(--text-muted)] mt-1">
                 Chọn phương thức nhập liệu hoặc chỉnh sửa câu hỏi
               </p>
             </div>
@@ -670,17 +690,17 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   setMode('digitize');
                   setFormError('');
                 }}
-                className={`w-full text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-all flex items-center lg:items-start gap-2.5 sm:gap-3 cursor-pointer ${
+                className={`w-full text-left p-2.5 sm:p-3.5 rounded-xl border transition-all flex items-center lg:items-start gap-2.5 sm:gap-3 cursor-pointer ${
                   mode === 'digitize'
-                    ? 'bg-blue-50/80 border-blue-200 text-slate-900 shadow-2xs'
-                    : 'bg-white border-slate-200/70 hover:bg-slate-50 text-slate-700'
+                    ? 'bg-[var(--accent-tint)] border-[var(--accent-border)] text-[var(--text-primary)]'
+                    : 'app-surface hover:border-[var(--border-strong)] text-[var(--text-secondary)]'
                 }`}
               >
                 <span
                   className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     mode === 'digitize'
-                      ? 'bg-[#2563eb] text-white'
-                      : 'bg-slate-100 text-slate-600'
+                      ? 'bg-[var(--accent-primary)] text-white'
+                      : 'app-surface-recessed text-[var(--text-muted)]'
                   }`}
                 >
                   <FileUp className="w-4 h-4" />
@@ -688,12 +708,14 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                 <div className="min-w-0">
                   <div
                     className={`text-xs sm:text-sm font-bold truncate ${
-                      mode === 'digitize' ? 'text-[#2563eb]' : 'text-slate-800'
+                      mode === 'digitize'
+                        ? 'text-[var(--accent-text)]'
+                        : 'text-[var(--text-primary)]'
                     }`}
                   >
                     Số hoá đề cũ
                   </div>
-                  <div className="hidden sm:block text-xs text-slate-500 mt-0.5">
+                  <div className="hidden sm:block text-xs text-[var(--text-muted)] mt-0.5">
                     Trích xuất từ Word (.docx), PDF, văn bản
                   </div>
                 </div>
@@ -705,17 +727,17 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   setMode('manual');
                   setFormError('');
                 }}
-                className={`w-full text-left p-2.5 sm:p-3.5 rounded-xl sm:rounded-2xl border transition-all flex items-center lg:items-start gap-2.5 sm:gap-3 cursor-pointer ${
+                className={`w-full text-left p-2.5 sm:p-3.5 rounded-xl border transition-all flex items-center lg:items-start gap-2.5 sm:gap-3 cursor-pointer ${
                   mode === 'manual'
-                    ? 'bg-blue-50/80 border-blue-200 text-slate-900 shadow-2xs'
-                    : 'bg-white border-slate-200/70 hover:bg-slate-50 text-slate-700'
+                    ? 'bg-[var(--accent-tint)] border-[var(--accent-border)] text-[var(--text-primary)]'
+                    : 'app-surface hover:border-[var(--border-strong)] text-[var(--text-secondary)]'
                 }`}
               >
                 <span
                   className={`w-8 h-8 sm:w-9 sm:h-9 rounded-xl flex items-center justify-center shrink-0 ${
                     mode === 'manual'
-                      ? 'bg-[#2563eb] text-white'
-                      : 'bg-slate-100 text-slate-600'
+                      ? 'bg-[var(--accent-primary)] text-white'
+                      : 'app-surface-recessed text-[var(--text-muted)]'
                   }`}
                 >
                   <SquarePen className="w-4 h-4" />
@@ -723,13 +745,16 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                 <div className="min-w-0">
                   <div
                     className={`text-xs sm:text-sm font-bold truncate ${
-                      mode === 'manual' ? 'text-[#2563eb]' : 'text-slate-800'
+                      mode === 'manual'
+                        ? 'text-[var(--accent-text)]'
+                        : 'text-[var(--text-primary)]'
                     }`}
                   >
-                    Tạo thủ công ({questions.length} câu)
+                    Tạo thủ công{' '}
+                    <span className="font-mono-num">({questions.length} câu)</span>
                   </div>
-                  <div className="hidden sm:block text-xs text-slate-500 mt-0.5">
-                    Trắc nghiệm, Đúng/Sai, Điền từ & Ảnh
+                  <div className="hidden sm:block text-xs text-[var(--text-muted)] mt-0.5">
+                    Trắc nghiệm, Đúng/Sai, Điền từ &amp; Ảnh
                   </div>
                 </div>
               </button>
@@ -737,20 +762,20 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
           </aside>
 
           {/* Right Main Content Area */}
-          <section className="w-full flex-1 bg-white rounded-2xl sm:rounded-3xl border border-slate-200/80 shadow-md shadow-slate-200/40 p-4 sm:p-8">
+          <section className="app-card w-full flex-1 rounded-2xl p-4 sm:p-7">
             {mode === 'digitize' ? (
               <div>
-                <div className="mb-6">
-                  <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                <div className="mb-5">
+                  <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
                     Số hoá đề cũ
                   </h2>
-                  <p className="text-sm text-slate-500 mt-1">
+                  <p className="text-sm text-[var(--text-muted)] mt-1">
                     Hỗ trợ trích xuất câu hỏi Trắc nghiệm, Nhiều lựa chọn (Đúng/Sai), Điền từ (Trả lời ngắn) và Hình ảnh từ file Word (.docx)
                   </p>
                 </div>
 
-                <div className="border border-slate-200/80 rounded-2xl p-6 space-y-6 bg-slate-50/30">
-                  <div className="flex flex-wrap items-center gap-6 border-b border-slate-200 text-sm font-bold">
+                <div className="app-surface-subtle border border-[var(--border-subtle)] rounded-2xl p-4 sm:p-6 space-y-5">
+                  <div className="flex flex-wrap items-center gap-6 border-b border-[var(--border-subtle)] text-sm font-bold">
                     <button
                       type="button"
                       onClick={() => {
@@ -759,8 +784,8 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       }}
                       className={`pb-3 border-b-2 transition-colors cursor-pointer ${
                         activeTab === 'docx'
-                          ? 'border-[#2563eb] text-[#2563eb]'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-[var(--accent-primary)] text-[var(--accent-text)]'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       Word (.docx)
@@ -773,8 +798,8 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       }}
                       className={`pb-3 border-b-2 transition-colors cursor-pointer ${
                         activeTab === 'pdf'
-                          ? 'border-[#2563eb] text-[#2563eb]'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-[var(--accent-primary)] text-[var(--accent-text)]'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       PDF
@@ -787,8 +812,8 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       }}
                       className={`pb-3 border-b-2 transition-colors cursor-pointer ${
                         activeTab === 'ocr'
-                          ? 'border-[#2563eb] text-[#2563eb]'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-[var(--accent-primary)] text-[var(--accent-text)]'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       Ảnh OCR
@@ -801,8 +826,8 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       }}
                       className={`pb-3 border-b-2 transition-colors cursor-pointer ${
                         activeTab === 'text'
-                          ? 'border-[#2563eb] text-[#2563eb]'
-                          : 'border-transparent text-slate-500 hover:text-slate-800'
+                          ? 'border-[var(--accent-primary)] text-[var(--accent-text)]'
+                          : 'border-transparent text-[var(--text-muted)] hover:text-[var(--text-primary)]'
                       }`}
                     >
                       Văn bản
@@ -818,7 +843,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
 
                   {digitizeNotice && (
                     <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-xs font-medium flex items-center gap-2">
-                      <CheckCircle2 className="w-4 h-4 text-[#16a34a] shrink-0" />
+                      <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                       <span>{digitizeNotice}</span>
                     </div>
                   )}
@@ -835,9 +860,12 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   )}
 
                   {/* Quick Metadata Bar inside Digitize Tab */}
-                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3 bg-white p-4 rounded-xl border border-slate-200/80">
+                  <div className="app-surface grid grid-cols-1 md:grid-cols-4 gap-3 p-4 rounded-xl border border-[var(--border-subtle)]">
                     <div className="md:col-span-2">
-                      <label htmlFor="digitize-title-input" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="digitize-title-input"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Tên đề thi (tuỳ chọn - tự động lấy theo tên file)
                       </label>
                       <input
@@ -846,11 +874,14 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         value={title}
                         onChange={(e) => handleTitleChangeWithAutoSubject(e.target.value)}
                         placeholder="Ví dụ: Đề ôn tập Lịch sử 12 Giữa Kì 1"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                     </div>
                     <div>
-                      <label htmlFor="digitize-subject-select" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="digitize-subject-select"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Môn học
                       </label>
                       <select
@@ -858,7 +889,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         aria-label="Môn học"
                         value={category}
                         onChange={(e) => setCategory(e.target.value as ExamCategory)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input w-full rounded-xl px-3.5 py-2 text-sm"
                       >
                         {LIBRARY_SUBJECTS.map((subj) => (
                           <option key={subj} value={subj}>
@@ -868,7 +899,10 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       </select>
                     </div>
                     <div>
-                      <label htmlFor="digitize-duration-input" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="digitize-duration-input"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Thời gian (phút)
                       </label>
                       <input
@@ -878,7 +912,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         max={300}
                         value={durationMinutes}
                         onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input font-mono-num w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                     </div>
                   </div>
@@ -894,7 +928,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                             handleDocxFileSelect(dropped);
                           }
                         }}
-                        className="border-2 border-dashed border-slate-300 hover:border-blue-400 rounded-2xl p-8 sm:p-10 text-center transition-colors bg-white"
+                        className="app-surface border-2 border-dashed border-[var(--border-strong)] hover:border-[var(--accent-primary)] rounded-2xl p-8 sm:p-10 text-center transition-colors"
                       >
                         <input
                           ref={fileInputRef}
@@ -910,14 +944,14 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                           className="sr-only"
                         />
 
-                        <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-100 text-[#2563eb] flex items-center justify-center mx-auto mb-4">
+                        <div className="w-16 h-16 rounded-2xl bg-[var(--accent-tint)] border border-[var(--accent-border)] text-[var(--accent-text)] flex items-center justify-center mx-auto mb-4">
                           <FileText className="w-8 h-8" />
                         </div>
 
-                        <h3 className="text-base font-bold text-slate-800">
+                        <h3 className="text-base font-bold text-[var(--text-primary)]">
                           Tải lên tài liệu Word (.docx) để số hoá đề thi
                         </h3>
-                        <p className="text-xs text-slate-500 mt-1.5 max-w-lg mx-auto">
+                        <p className="text-xs text-[var(--text-muted)] mt-1.5 max-w-lg mx-auto">
                           Hỗ trợ trích xuất: Trắc nghiệm 1 lựa chọn, Nhiều lựa chọn (Đúng/Sai - gạch chân/tô đỏ nhiều ý), Điền từ (`Đáp án: ...`) và Hình ảnh đính kèm trong file Word.
                         </p>
 
@@ -926,7 +960,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                             type="button"
                             onClick={() => fileInputRef.current?.click()}
                             disabled={isExtracting}
-                            className="px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                            className="app-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
                           >
                             {isExtracting
                               ? extractProgress || 'Đang đọc file .docx...'
@@ -934,7 +968,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                           </button>
                         </div>
 
-                        <p className="text-xs text-slate-400 mt-3">
+                        <p className="text-xs text-[var(--text-muted)] mt-3">
                           {selectedFileName
                             ? `File đã nạp: ${selectedFileName}`
                             : 'Hoặc kéo và thả file .docx vào đây'}
@@ -946,11 +980,11 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                           <div className="flex items-center justify-between">
                             <label
                               htmlFor="docx-extracted-preview"
-                              className="text-xs font-bold text-slate-700"
+                              className="text-xs font-bold text-[var(--text-secondary)]"
                             >
                               Nội dung trích xuất từ file Word (.docx):
                             </label>
-                            <span className="text-xs text-[#2563eb] font-bold">
+                            <span className="font-mono-num text-xs text-[var(--accent-text)] font-bold">
                               Phát hiện {parseExamText(rawExtractedText).questions.length} câu hỏi
                             </span>
                           </div>
@@ -959,7 +993,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                             rows={8}
                             value={rawExtractedText}
                             onChange={(e) => setRawExtractedText(e.target.value)}
-                            className="w-full rounded-xl border border-slate-200 p-3.5 text-xs font-mono text-slate-800 bg-white focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                            className="app-input w-full rounded-xl p-3.5 text-xs font-mono"
                           />
                         </div>
                       )}
@@ -969,7 +1003,10 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   {activeTab === 'text' && (
                     <div className="space-y-3">
                       <div className="flex items-center justify-between">
-                        <label htmlFor="raw-exam-text" className="text-xs font-bold text-slate-700">
+                        <label
+                          htmlFor="raw-exam-text"
+                          className="text-xs font-bold text-[var(--text-secondary)]"
+                        >
                           Dán nội dung đề thi (Trắc nghiệm, Đúng/Sai nhiều dấu *, Điền từ) vào bên dưới:
                         </label>
                       </div>
@@ -978,29 +1015,29 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         rows={12}
                         value={rawExtractedText}
                         onChange={(e) => setRawExtractedText(e.target.value)}
-                        className="w-full rounded-xl border border-slate-200 bg-white p-4 text-sm font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input w-full rounded-xl p-4 text-sm font-mono"
                       />
                     </div>
                   )}
 
                   {(activeTab === 'pdf' || activeTab === 'ocr') && (
-                    <div className="border-2 border-dashed border-slate-300 rounded-2xl p-10 text-center bg-white">
-                      <div className="w-16 h-16 rounded-2xl bg-blue-50 border border-blue-100 text-[#2563eb] flex items-center justify-center mx-auto mb-4">
+                    <div className="app-surface border-2 border-dashed border-[var(--border-strong)] rounded-2xl p-10 text-center">
+                      <div className="w-16 h-16 rounded-2xl bg-[var(--accent-tint)] border border-[var(--accent-border)] text-[var(--accent-text)] flex items-center justify-center mx-auto mb-4">
                         <FileText className="w-8 h-8" />
                       </div>
-                      <h3 className="text-base font-bold text-slate-800">
+                      <h3 className="text-base font-bold text-[var(--text-primary)]">
                         {activeTab === 'pdf'
                           ? 'Tải lên tài liệu PDF để số hoá đề thi'
                           : 'Tải lên ảnh chụp đề thi (OCR) để số hoá'}
                       </h3>
-                      <p className="text-xs text-slate-500 mt-1">
+                      <p className="text-xs text-[var(--text-muted)] mt-1">
                         Khuyên dùng tab <strong>Word (.docx)</strong> để trích xuất chính xác 100% câu hỏi, hình ảnh và đáp án gạch chân.
                       </p>
                       <div className="mt-5 flex items-center justify-center gap-3">
                         <button
                           type="button"
                           onClick={() => setActiveTab('docx')}
-                          className="px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold transition-colors cursor-pointer"
+                          className="app-btn-primary px-4 py-2 rounded-xl text-xs font-bold cursor-pointer"
                         >
                           Chuyển sang nhập Word (.docx)
                         </button>
@@ -1009,7 +1046,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                   )}
 
                   <div className="pt-2 flex items-center justify-between gap-4">
-                    <div className="flex items-center gap-3">
+                    <div className="flex items-center gap-2.5">
                       <button
                         type="button"
                         onClick={handleClearDigitizer}
@@ -1020,7 +1057,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       <button
                         type="button"
                         onClick={onCancel}
-                        className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+                        className="app-btn-secondary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
                       >
                         Quay lại
                       </button>
@@ -1029,7 +1066,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                     <button
                       type="button"
                       onClick={handleRunDigitize}
-                      className="px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                      className="app-btn-primary px-5 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
                     >
                       Số hoá ngay
                     </button>
@@ -1039,33 +1076,34 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
             ) : (
               /* Manual / Post-Digitization Review & Edit Form */
               <div className="space-y-6">
-                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-slate-200">
+                <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 pb-4 border-b border-[var(--border-subtle)]">
                   <div>
-                    <h2 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight">
+                    <h2 className="text-xl sm:text-2xl font-extrabold text-[var(--text-primary)] tracking-tight">
                       {editingExam ? 'Chỉnh sửa đề thi' : 'Kiểm tra & Soạn đề thi'}
                     </h2>
-                    <p className="text-xs text-slate-500 mt-1">
+                    <p className="text-xs text-[var(--text-muted)] mt-1">
                       Hỗ trợ Trắc nghiệm 1 lựa chọn, Nhiều lựa chọn (Đúng/Sai), Điền từ (Trả lời ngắn) và câu hỏi có Hình ảnh
                     </p>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-2.5">
+                  <div className="flex flex-wrap items-center gap-2">
                     <span
-                      className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-xs font-bold tabular-nums ${
-                        usageRatio > 1 || questions.length > MAX_QUESTIONS
-                          ? 'bg-rose-50 border-rose-200 text-rose-700'
-                          : usageRatio > 0.7
-                          ? 'bg-amber-50 border-amber-200 text-amber-800'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono-num text-xs font-bold ${capacityBadgeClass}`}
                     >
-                      Dung lượng đề: {estimatedKb} KB / {maxKb} KB
+                      {isOverSizeLimit ? (
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        Dung lượng: {estimatedKb} / {maxKb} KB
+                      </span>
                     </span>
                     <button
                       type="button"
                       disabled={isSaving || isOverSizeLimit}
                       onClick={() => void handleFinalSave(false)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+                      className="app-btn-secondary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
                     >
                       <Save className="w-3.5 h-3.5" />
                       <span>{isSaving ? 'Đang lưu...' : 'Lưu đề thi'}</span>
@@ -1074,7 +1112,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       type="button"
                       disabled={isSaving || isOverSizeLimit}
                       onClick={() => void handleFinalSave(true)}
-                      className="inline-flex items-center gap-1.5 px-4 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                      className="app-btn-primary inline-flex items-center gap-1.5 px-4 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
                     >
                       <Play className="w-3.5 h-3.5" />
                       <span>{isSaving ? 'Đang lưu...' : 'Lưu & Làm bài ngay'}</span>
@@ -1114,7 +1152,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
 
                 {digitizeNotice && (
                   <div className="bg-emerald-50 border border-emerald-200 text-emerald-800 rounded-xl px-4 py-3 text-xs font-medium flex items-center gap-2">
-                    <CheckCircle2 className="w-4 h-4 text-[#16a34a] shrink-0" />
+                    <CheckCircle2 className="w-4 h-4 text-emerald-600 shrink-0" />
                     <span>{digitizeNotice}</span>
                   </div>
                 )}
@@ -1131,10 +1169,13 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                 )}
 
                 {/* Exam Metadata & Shuffle Configuration */}
-                <div className="bg-slate-50/70 p-5 rounded-2xl border border-slate-200/80 space-y-4">
+                <div className="app-surface-subtle p-5 rounded-2xl border border-[var(--border-subtle)] space-y-4">
                   <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                     <div className="md:col-span-2">
-                      <label htmlFor="exam-title-input" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="exam-title-input"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Tên đề thi *
                       </label>
                       <input
@@ -1143,12 +1184,15 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         value={title}
                         onChange={(e) => handleTitleChangeWithAutoSubject(e.target.value)}
                         placeholder="Ví dụ: Ôn thi TN THPT Thành phố Huế - Đề số 8"
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                     </div>
 
                     <div>
-                      <label htmlFor="exam-subject-select" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="exam-subject-select"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Môn học
                       </label>
                       <select
@@ -1156,7 +1200,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         aria-label="Môn học"
                         value={category}
                         onChange={(e) => setCategory(e.target.value as ExamCategory)}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input w-full rounded-xl px-3.5 py-2 text-sm"
                       >
                         {LIBRARY_SUBJECTS.map((subj) => (
                           <option key={subj} value={subj}>
@@ -1167,7 +1211,10 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                     </div>
 
                     <div>
-                      <label htmlFor="exam-duration-input" className="block text-xs font-bold text-slate-700 mb-1">
+                      <label
+                        htmlFor="exam-duration-input"
+                        className="block text-xs font-bold text-[var(--text-secondary)] mb-1"
+                      >
                         Thời gian (phút)
                       </label>
                       <input
@@ -1177,30 +1224,30 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         max={300}
                         value={durationMinutes}
                         onChange={(e) => setDurationMinutes(Number(e.target.value))}
-                        className="w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2 text-sm text-slate-900 tabular-nums focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                        className="app-input font-mono-num w-full rounded-xl px-3.5 py-2 text-sm"
                       />
                     </div>
                   </div>
 
                   {/* Shuffle Settings & Quick Shuffle Actions */}
-                  <div className="pt-3 border-t border-slate-200/80 flex flex-col lg:flex-row lg:items-center justify-between gap-3">
+                  <div className="pt-3 border-t border-[var(--border-subtle)] flex flex-col lg:flex-row lg:items-center justify-between gap-3">
                     <div className="flex flex-wrap items-center gap-5">
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={shuffleQuestions}
                           onChange={(e) => setShuffleQuestions(e.target.checked)}
-                          className="w-4 h-4 rounded border-slate-300 accent-[#2563eb]"
+                          className="w-4 h-4 rounded accent-[var(--accent-primary)]"
                         />
                         <span>Tự động xáo trộn câu hỏi khi thi</span>
                       </label>
 
-                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-slate-700 cursor-pointer">
+                      <label className="inline-flex items-center gap-2 text-xs font-semibold text-[var(--text-secondary)] cursor-pointer">
                         <input
                           type="checkbox"
                           checked={shuffleOptions}
                           onChange={(e) => setShuffleOptions(e.target.checked)}
-                          className="w-4 h-4 rounded border-slate-300 accent-[#2563eb]"
+                          className="w-4 h-4 rounded accent-[var(--accent-primary)]"
                         />
                         <span>Tự động xáo trộn đáp án (A, B, C, D) khi thi</span>
                       </label>
@@ -1210,16 +1257,16 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       <button
                         type="button"
                         onClick={() => handleShuffleQuestionsInEditor()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                        className="app-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                       >
-                        <Shuffle className="w-3.5 h-3.5 text-[#2563eb]" />
+                        <Shuffle className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                         <span>Đảo vị trí câu hỏi ngay (theo từng phần)</span>
                       </button>
 
                       <button
                         type="button"
                         onClick={() => handleShuffleOptionsInEditor()}
-                        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border border-slate-300 bg-white hover:bg-slate-100 text-xs font-semibold text-slate-700 transition-colors cursor-pointer"
+                        className="app-btn-secondary inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                       >
                         <Shuffle className="w-3.5 h-3.5 text-indigo-600" />
                         <span>Đảo vị trí đáp án A-D ngay</span>
@@ -1231,26 +1278,19 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                 {/* Questions Editor Grouped into 3 Separate Sections */}
                 <div className="space-y-6">
                   {groupQuestionsIntoSections(questions).map((section) => {
-                    const secHeaderStyle =
+                    const topAccentClass =
                       section.type === 'single'
-                        ? 'bg-blue-50/70 border-blue-200/80'
+                        ? 'border-t-2 border-t-[#1d4ed8]'
                         : section.type === 'multiple'
-                        ? 'bg-indigo-50/70 border-indigo-200/80'
-                        : 'bg-amber-50/70 border-amber-200/80';
+                        ? 'border-t-2 border-t-indigo-600'
+                        : 'border-t-2 border-t-amber-600';
 
                     const secBadgeStyle =
                       section.type === 'single'
-                        ? 'bg-[#2563eb] text-white'
+                        ? 'bg-[#1d4ed8] text-white'
                         : section.type === 'multiple'
                         ? 'bg-indigo-600 text-white'
                         : 'bg-amber-600 text-white';
-
-                    const secBorderStyle =
-                      section.type === 'single'
-                        ? 'border-blue-200/80'
-                        : section.type === 'multiple'
-                        ? 'border-indigo-200/80'
-                        : 'border-amber-200/80';
 
                     const addBtnLabel =
                       section.type === 'single'
@@ -1262,27 +1302,25 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                     return (
                       <div
                         key={section.type}
-                        className={`rounded-2xl border ${secBorderStyle} bg-slate-50/30 overflow-hidden`}
+                        className={`app-surface rounded-2xl border border-[var(--border-subtle)] ${topAccentClass} overflow-hidden`}
                       >
                         {/* Section Header */}
-                        <div
-                          className={`px-4 sm:px-5 py-3.5 border-b ${secHeaderStyle} flex flex-wrap items-center justify-between gap-3`}
-                        >
+                        <div className="app-surface-subtle px-4 sm:px-5 py-3.5 border-b border-[var(--border-subtle)] flex flex-wrap items-center justify-between gap-3">
                           <div>
                             <div className="flex flex-wrap items-center gap-2">
                               <span
-                                className={`px-2.5 py-0.5 rounded-lg text-xs font-extrabold uppercase tracking-wide ${secBadgeStyle}`}
+                                className={`px-2 py-0.5 rounded-md text-[11px] font-extrabold uppercase tracking-wide ${secBadgeStyle}`}
                               >
                                 {section.partLabel}
                               </span>
-                              <h3 className="text-sm sm:text-base font-extrabold text-slate-900">
+                              <h3 className="text-sm sm:text-base font-extrabold text-[var(--text-primary)]">
                                 {section.title}
                               </h3>
-                              <span className="px-2.5 py-0.5 rounded-lg bg-white border border-slate-200/80 text-xs font-bold text-slate-700 tabular-nums">
-                                {section.items.length} câu
+                              <span className="font-mono-num text-xs font-bold text-[var(--text-muted)]">
+                                · {section.items.length} câu
                               </span>
                             </div>
-                            <p className="text-xs text-slate-600 mt-0.5">
+                            <p className="text-xs text-[var(--text-muted)] mt-0.5">
                               {section.description}
                             </p>
                           </div>
@@ -1292,18 +1330,18 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                               <button
                                 type="button"
                                 onClick={() => handleShuffleQuestionsInEditor(section.type)}
-                                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors"
+                                className="app-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer"
                               >
-                                <Shuffle className="w-3.5 h-3.5 text-[#2563eb]" />
+                                <Shuffle className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                                 <span>Đảo câu phần này</span>
                               </button>
                             )}
                             <button
                               type="button"
                               onClick={() => handleAddQuestion(section.type)}
-                              className="inline-flex items-center gap-1 px-3 py-1.5 rounded-xl bg-white hover:bg-slate-50 border border-slate-300 text-xs font-bold text-slate-800 cursor-pointer transition-colors shadow-2xs"
+                              className="app-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-xl text-xs font-bold cursor-pointer"
                             >
-                              <Plus className="w-3.5 h-3.5 text-[#2563eb]" />
+                              <Plus className="w-3.5 h-3.5 text-[var(--accent-text)]" />
                               <span>{addBtnLabel}</span>
                             </button>
                           </div>
@@ -1312,447 +1350,457 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                         {/* Section Body */}
                         <div className="p-3.5 sm:p-5 space-y-4">
                           {section.items.length === 0 ? (
-                            <div className="rounded-xl border border-dashed border-slate-300 bg-white py-6 px-4 text-center space-y-2">
-                              <p className="text-xs text-slate-500">
+                            <div className="app-surface-subtle rounded-xl border border-dashed border-[var(--border-strong)] py-6 px-4 text-center space-y-2">
+                              <p className="text-xs text-[var(--text-muted)]">
                                 Chưa có câu hỏi nào trong {section.partLabel} ({section.title}).
                               </p>
                               <button
                                 type="button"
                                 onClick={() => handleAddQuestion(section.type)}
-                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-blue-50 hover:bg-blue-100 text-[#2563eb] text-xs font-bold cursor-pointer transition-colors"
+                                className="inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-xl bg-[var(--accent-tint)] border border-[var(--accent-border)] text-[var(--accent-text)] text-xs font-bold cursor-pointer transition-colors"
                               >
                                 <Plus className="w-3.5 h-3.5" />
                                 <span>{addBtnLabel}</span>
                               </button>
                             </div>
                           ) : (
-                            section.items.map(({ question: q, globalIndex: index, sectionNumber }) => {
-                              const qType: QuestionType = q.type || 'single';
-                              const multiCorrectList = getQuestionTrueKeys(q);
+                            section.items.map(
+                              ({ question: q, globalIndex: index, sectionNumber }) => {
+                                const qType: QuestionType = q.type || 'single';
+                                const multiCorrectList = getQuestionTrueKeys(q);
 
-                              return (
-                                <div
-                                  key={q.id}
-                                  className="rounded-2xl border border-slate-200/90 p-4 sm:p-5 space-y-3.5 bg-white hover:border-slate-300 transition-colors"
-                                >
-                                  <div className="flex flex-wrap items-center justify-between gap-3">
-                                    <div className="flex flex-wrap items-center gap-2.5">
-                                      <span className="inline-flex items-center px-2.5 py-1 rounded-lg bg-slate-100 text-slate-800 text-xs font-extrabold">
-                                        Câu {index + 1}
-                                      </span>
-                                      <span className="text-[11px] font-semibold text-slate-400">
-                                        ({section.partLabel} · Câu {sectionNumber})
-                                      </span>
+                                return (
+                                  <div
+                                    key={q.id}
+                                    className="app-surface-subtle rounded-2xl border border-[var(--border-subtle)] p-4 sm:p-5 space-y-3.5 hover:border-[var(--border-strong)] transition-colors"
+                                  >
+                                    <div className="flex flex-wrap items-center justify-between gap-3">
+                                      <div className="flex flex-wrap items-center gap-2">
+                                        <span className="font-mono-num text-xs font-extrabold text-[var(--accent-text)]">
+                                          Câu {index + 1}
+                                        </span>
+                                        <span className="text-[11px] font-medium text-[var(--text-muted)]">
+                                          · {section.partLabel} (Câu {sectionNumber})
+                                        </span>
 
-                                      {/* Question Type Selector */}
-                                      <select
-                                        aria-label={`Loại câu hỏi ${index + 1}`}
-                                        value={qType}
-                                        onChange={(e) => {
-                                          const nextType = e.target.value as QuestionType;
-                                          setQuestions((prev) =>
-                                            organizeQuestionsBySection(
-                                              prev.map((item, idx) =>
-                                                idx === index
-                                                  ? {
-                                                      ...item,
-                                                      type: nextType,
-                                                      correctAnswers:
-                                                        nextType === 'multiple'
-                                                          ? Array.isArray(item.correctAnswers)
-                                                            ? item.correctAnswers
-                                                            : [item.correctAnswer]
-                                                          : undefined,
-                                                      shortAnswer:
-                                                        nextType === 'short'
-                                                          ? item.shortAnswer || ''
-                                                          : undefined,
-                                                    }
-                                                  : item
+                                        {/* Question Type Selector */}
+                                        <select
+                                          aria-label={`Loại câu hỏi ${index + 1}`}
+                                          value={qType}
+                                          onChange={(e) => {
+                                            const nextType = e.target.value as QuestionType;
+                                            setQuestions((prev) =>
+                                              organizeQuestionsBySection(
+                                                prev.map((item, idx) =>
+                                                  idx === index
+                                                    ? {
+                                                        ...item,
+                                                        type: nextType,
+                                                        correctAnswers:
+                                                          nextType === 'multiple'
+                                                            ? Array.isArray(item.correctAnswers)
+                                                              ? item.correctAnswers
+                                                              : [item.correctAnswer]
+                                                            : undefined,
+                                                        shortAnswer:
+                                                          nextType === 'short'
+                                                            ? item.shortAnswer || ''
+                                                            : undefined,
+                                                      }
+                                                    : item
+                                                )
                                               )
-                                            )
+                                            );
+                                          }}
+                                          className="app-input rounded-xl px-3 py-1.5 text-xs font-semibold"
+                                        >
+                                          <option value="single">Trắc nghiệm (1 lựa chọn)</option>
+                                          <option value="multiple">
+                                            Nhiều lựa chọn (Câu hỏi Đúng/Sai)
+                                          </option>
+                                          <option value="short">Điền từ (Trả lời ngắn)</option>
+                                        </select>
+
+                                        {/* Image Upload Trigger */}
+                                        <label className="app-btn-secondary inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl text-xs font-semibold cursor-pointer">
+                                          <ImagePlus className="w-3.5 h-3.5 text-[var(--accent-text)]" />
+                                          <span>{q.imageUrl ? 'Đổi ảnh' : 'Thêm ảnh'}</span>
+                                          <input
+                                            type="file"
+                                            accept="image/*"
+                                            aria-label={`Tải ảnh cho câu ${index + 1}`}
+                                            onChange={(e) => {
+                                              const file = e.target.files?.[0];
+                                              if (file) {
+                                                handleImageFileUpload(index, file);
+                                              }
+                                            }}
+                                            className="sr-only"
+                                          />
+                                        </label>
+                                      </div>
+
+                                      <div className="flex items-center gap-3">
+                                        {qType === 'single' && (
+                                          <div className="flex items-center gap-1 text-xs">
+                                            <span className="text-[var(--text-muted)] mr-1">
+                                              Đáp án đúng:
+                                            </span>
+                                            {OPTION_KEYS.map((k) => (
+                                              <button
+                                                key={k}
+                                                type="button"
+                                                onClick={() =>
+                                                  handleUpdateQuestion(index, (old) => ({
+                                                    ...old,
+                                                    correctAnswer: k,
+                                                  }))
+                                                }
+                                                className={`w-6 h-6 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
+                                                  q.correctAnswer === k
+                                                    ? 'bg-[var(--accent-primary)] text-white'
+                                                    : 'app-surface border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
+                                                }`}
+                                              >
+                                                {k}
+                                              </button>
+                                            ))}
+                                          </div>
+                                        )}
+
+                                        {qType === 'multiple' && (
+                                          <div className="flex flex-wrap items-center gap-1.5 text-xs">
+                                            <span className="text-[var(--text-muted)] mr-0.5">
+                                              Đặt nhanh:
+                                            </span>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleUpdateQuestion(index, (old) => ({
+                                                  ...old,
+                                                  correctAnswer: 'A',
+                                                  correctAnswers: ['A', 'B', 'C', 'D'],
+                                                }))
+                                              }
+                                              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
+                                                multiCorrectList.length === 4
+                                                  ? 'bg-emerald-600 text-white'
+                                                  : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
+                                              }`}
+                                            >
+                                              Toàn Đúng
+                                            </button>
+                                            <button
+                                              type="button"
+                                              onClick={() =>
+                                                handleUpdateQuestion(index, (old) => ({
+                                                  ...old,
+                                                  correctAnswer: 'A',
+                                                  correctAnswers: [],
+                                                }))
+                                              }
+                                              className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
+                                                multiCorrectList.length === 0
+                                                  ? 'bg-rose-600 text-white'
+                                                  : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
+                                              }`}
+                                            >
+                                              Toàn Sai
+                                            </button>
+                                          </div>
+                                        )}
+
+                                        {questions.length > 1 && (
+                                          <button
+                                            type="button"
+                                            onClick={() => handleRemoveQuestion(index)}
+                                            aria-label={`Xoá câu ${index + 1}`}
+                                            className="p-1 text-[var(--text-muted)] hover:text-rose-600 transition-colors cursor-pointer"
+                                          >
+                                            <Trash2 className="w-4 h-4" />
+                                          </button>
+                                        )}
+                                      </div>
+                                    </div>
+
+                                    {/* Auto-Expanding Question Prompt Input */}
+                                    <div>
+                                      <AutoResizeTextarea
+                                        aria-label={`Nội dung câu ${index + 1}`}
+                                        value={q.text}
+                                        onChange={(e) =>
+                                          handleUpdateQuestion(index, (old) => ({
+                                            ...old,
+                                            text: e.target.value,
+                                          }))
+                                        }
+                                        placeholder={`Nhập nội dung câu hỏi số ${index + 1} (tự động xuống dòng và mở rộng khi câu hỏi dài)...`}
+                                        className="app-input w-full rounded-xl px-3.5 py-2 text-sm"
+                                      />
+                                    </div>
+
+                                    {/* Image Preview */}
+                                    {q.imageUrl && (
+                                      <div className="app-surface border border-[var(--border-subtle)] rounded-xl p-3 space-y-2">
+                                        <div className="flex items-center justify-between gap-2">
+                                          <span className="text-xs font-semibold text-[var(--text-secondary)]">
+                                            Hình ảnh đính kèm câu {index + 1}:
+                                          </span>
+                                          <button
+                                            type="button"
+                                            onClick={() =>
+                                              handleUpdateQuestion(index, (old) => ({
+                                                ...old,
+                                                imageUrl: undefined,
+                                              }))
+                                            }
+                                            className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
+                                          >
+                                            <X className="w-3.5 h-3.5" />
+                                            <span>Xoá ảnh</span>
+                                          </button>
+                                        </div>
+                                        <img
+                                          src={q.imageUrl}
+                                          alt={`Ảnh câu ${index + 1}`}
+                                          loading="lazy"
+                                          decoding="async"
+                                          referrerPolicy="no-referrer"
+                                          className="max-h-48 rounded-lg border border-[var(--border-subtle)] p-1 object-contain"
+                                        />
+                                      </div>
+                                    )}
+
+                                    {/* Data Table Editor */}
+                                    <div>
+                                      <QuestionTableEditor
+                                        tableData={q.tableData}
+                                        onChange={(nextTable) =>
+                                          handleUpdateQuestion(index, (old) => ({
+                                            ...old,
+                                            tableData: nextTable,
+                                          }))
+                                        }
+                                      />
+                                    </div>
+
+                                    {/* Single-Choice Options */}
+                                    {qType === 'single' && (
+                                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                                        {OPTION_KEYS.map((optKey) => {
+                                          const isMarkedCorrect = q.correctAnswer === optKey;
+
+                                          return (
+                                            <div key={optKey} className="flex items-start gap-2.5">
+                                              <button
+                                                type="button"
+                                                onClick={() =>
+                                                  handleUpdateQuestion(index, (old) => ({
+                                                    ...old,
+                                                    correctAnswer: optKey,
+                                                  }))
+                                                }
+                                                title={`Chọn ${optKey} làm đáp án đúng`}
+                                                className={`w-6 h-6 mt-1.5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
+                                                  isMarkedCorrect
+                                                    ? 'bg-[var(--accent-primary)] text-white'
+                                                    : 'app-surface border border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)]'
+                                                }`}
+                                              >
+                                                {optKey}
+                                              </button>
+                                              <AutoResizeTextarea
+                                                aria-label={`Phương án ${optKey} câu ${index + 1}`}
+                                                value={q.options[optKey]}
+                                                onChange={(e) =>
+                                                  handleUpdateQuestion(index, (old) => ({
+                                                    ...old,
+                                                    options: {
+                                                      ...old.options,
+                                                      [optKey]: e.target.value,
+                                                    },
+                                                  }))
+                                                }
+                                                placeholder={`Phương án ${optKey}...`}
+                                                className="app-input w-full rounded-xl px-3 py-2 text-xs"
+                                              />
+                                            </div>
                                           );
-                                        }}
-                                        className="rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-semibold text-slate-700 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                                      >
-                                        <option value="single">Trắc nghiệm (1 lựa chọn)</option>
-                                        <option value="multiple">Nhiều lựa chọn (Câu hỏi Đúng/Sai)</option>
-                                        <option value="short">Điền từ (Trả lời ngắn)</option>
-                                      </select>
+                                        })}
+                                      </div>
+                                    )}
 
-                            {/* Image Upload Trigger */}
-                            <label className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-50 text-xs font-semibold text-slate-700 cursor-pointer transition-colors">
-                              <ImagePlus className="w-3.5 h-3.5 text-[#2563eb]" />
-                              <span>{q.imageUrl ? 'Đổi ảnh' : 'Thêm ảnh'}</span>
-                              <input
-                                type="file"
-                                accept="image/*"
-                                aria-label={`Tải ảnh cho câu ${index + 1}`}
-                                onChange={(e) => {
-                                  const file = e.target.files?.[0];
-                                  if (file) {
-                                    handleImageFileUpload(index, file);
-                                  }
-                                }}
-                                className="sr-only"
-                              />
-                            </label>
-                          </div>
+                                    {/* Multiple-Choice (Đúng/Sai) Options */}
+                                    {qType === 'multiple' && (
+                                      <div className="space-y-2.5">
+                                        <div className="text-xs text-[var(--text-muted)]">
+                                          Thiết lập đáp án <strong>Đúng</strong> hoặc{' '}
+                                          <strong>Sai</strong> cho từng ý A, B, C, D:
+                                        </div>
+                                        {OPTION_KEYS.map((optKey) => {
+                                          const isMarkedTrue = multiCorrectList.includes(optKey);
 
-                          <div className="flex items-center gap-3">
-                            {qType === 'single' && (
-                              <div className="flex items-center gap-1 text-xs">
-                                <span className="text-slate-500 mr-1">Đáp án đúng:</span>
-                                {OPTION_KEYS.map((k) => (
-                                  <button
-                                    key={k}
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpdateQuestion(index, (old) => ({
-                                        ...old,
-                                        correctAnswer: k,
-                                      }))
-                                    }
-                                    className={`w-6 h-6 rounded-lg font-bold text-xs transition-colors cursor-pointer ${
-                                      q.correctAnswer === k
-                                        ? 'bg-[#2563eb] text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    }`}
-                                  >
-                                    {k}
-                                  </button>
-                                ))}
-                              </div>
-                            )}
+                                          return (
+                                            <div
+                                              key={optKey}
+                                              className="app-surface flex flex-col sm:flex-row sm:items-start gap-2.5 p-2.5 rounded-xl border border-[var(--border-subtle)]"
+                                            >
+                                              <div className="flex items-start gap-2.5 flex-1">
+                                                <span
+                                                  className={`w-6 h-6 mt-1 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
+                                                    isMarkedTrue
+                                                      ? 'bg-emerald-600 text-white'
+                                                      : 'bg-rose-600 text-white'
+                                                  }`}
+                                                >
+                                                  {optKey}
+                                                </span>
+                                                <AutoResizeTextarea
+                                                  aria-label={`Phương án ${optKey} câu ${index + 1}`}
+                                                  value={q.options[optKey]}
+                                                  onChange={(e) =>
+                                                    handleUpdateQuestion(index, (old) => ({
+                                                      ...old,
+                                                      options: {
+                                                        ...old.options,
+                                                        [optKey]: e.target.value,
+                                                      },
+                                                    }))
+                                                  }
+                                                  placeholder={`Phát biểu ${optKey} (Đáp án đang chọn: ${isMarkedTrue ? 'ĐÚNG' : 'SAI'})...`}
+                                                  className="app-input w-full rounded-xl px-3 py-2 text-xs"
+                                                />
+                                              </div>
 
-                            {qType === 'multiple' && (
-                              <div className="flex flex-wrap items-center gap-1.5 text-xs">
-                                <span className="text-slate-500 mr-0.5">Đặt nhanh:</span>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleUpdateQuestion(index, (old) => ({
-                                      ...old,
-                                      correctAnswer: 'A',
-                                      correctAnswers: ['A', 'B', 'C', 'D'],
-                                    }))
-                                  }
-                                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
-                                    multiCorrectList.length === 4
-                                      ? 'bg-[#22c55e] text-white'
-                                      : 'bg-emerald-50 text-emerald-700 hover:bg-emerald-100 border border-emerald-200'
-                                  }`}
-                                >
-                                  Toàn Đúng
-                                </button>
-                                <button
-                                  type="button"
-                                  onClick={() =>
-                                    handleUpdateQuestion(index, (old) => ({
-                                      ...old,
-                                      correctAnswer: 'A',
-                                      correctAnswers: [],
-                                    }))
-                                  }
-                                  className={`px-2.5 py-1 rounded-lg font-bold text-[11px] transition-colors cursor-pointer ${
-                                    multiCorrectList.length === 0
-                                      ? 'bg-rose-500 text-white'
-                                      : 'bg-rose-50 text-rose-700 hover:bg-rose-100 border border-rose-200'
-                                  }`}
-                                >
-                                  Toàn Sai
-                                </button>
-                              </div>
-                            )}
+                                              <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
+                                                <button
+                                                  type="button"
+                                                  aria-label={`Đặt ý ${optKey} câu ${index + 1} là Đúng`}
+                                                  aria-pressed={isMarkedTrue}
+                                                  onClick={() =>
+                                                    handleSetStatementTrueFalse(index, optKey, true)
+                                                  }
+                                                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                                                    isMarkedTrue
+                                                      ? 'bg-emerald-600 border-emerald-600 text-white'
+                                                      : 'app-btn-secondary hover:bg-emerald-50 hover:text-emerald-700'
+                                                  }`}
+                                                >
+                                                  Đúng
+                                                </button>
+                                                <button
+                                                  type="button"
+                                                  aria-label={`Đặt ý ${optKey} câu ${index + 1} là Sai`}
+                                                  aria-pressed={!isMarkedTrue}
+                                                  onClick={() =>
+                                                    handleSetStatementTrueFalse(index, optKey, false)
+                                                  }
+                                                  className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
+                                                    !isMarkedTrue
+                                                      ? 'bg-rose-600 border-rose-600 text-white'
+                                                      : 'app-btn-secondary hover:bg-rose-50 hover:text-rose-700'
+                                                  }`}
+                                                >
+                                                  Sai
+                                                </button>
+                                              </div>
+                                            </div>
+                                          );
+                                        })}
+                                      </div>
+                                    )}
 
-                            {questions.length > 1 && (
-                              <button
-                                type="button"
-                                onClick={() => handleRemoveQuestion(index)}
-                                aria-label={`Xoá câu ${index + 1}`}
-                                className="p-1 text-slate-400 hover:text-rose-600 transition-colors cursor-pointer"
-                              >
-                                <Trash2 className="w-4 h-4" />
-                              </button>
-                            )}
-                          </div>
-                        </div>
+                                    {qType === 'short' && (
+                                      <div className="bg-amber-50/50 border border-amber-200/80 rounded-xl p-3 space-y-1.5">
+                                        <label className="block text-xs font-bold text-amber-900">
+                                          Đáp án điền từ / trả lời ngắn (Nếu có nhiều cách viết đúng, ngăn cách bằng dấu chấm phẩy `;`):
+                                        </label>
+                                        <AutoResizeTextarea
+                                          aria-label={`Đáp án điền từ câu ${index + 1}`}
+                                          value={q.shortAnswer || ''}
+                                          onChange={(e) =>
+                                            handleUpdateQuestion(index, (old) => ({
+                                              ...old,
+                                              shortAnswer: e.target.value,
+                                            }))
+                                          }
+                                          placeholder="Ví dụ: 1995 hoặc Lê-nin; Lênin; Lenin"
+                                          className="app-input w-full rounded-xl px-3 py-2 text-xs font-semibold"
+                                        />
+                                      </div>
+                                    )}
 
-                        {/* Auto-Expanding Question Prompt Input */}
-                        <div>
-                          <AutoResizeTextarea
-                            aria-label={`Nội dung câu ${index + 1}`}
-                            value={q.text}
-                            onChange={(e) =>
-                              handleUpdateQuestion(index, (old) => ({
-                                ...old,
-                                text: e.target.value,
-                              }))
-                            }
-                            placeholder={`Nhập nội dung câu hỏi số ${index + 1} (tự động xuống dòng và mở rộng khi câu hỏi dài)...`}
-                            className="w-full rounded-xl border border-slate-200 px-3.5 py-2 text-sm text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                          />
-                        </div>
-
-                        {/* Image Preview & URL Editor (when image is attached) */}
-                        {q.imageUrl && (
-                          <div className="bg-slate-50 border border-slate-200/80 rounded-xl p-3 space-y-2">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="text-xs font-semibold text-slate-600">
-                                Hình ảnh đính kèm câu {index + 1}:
-                              </span>
-                              <button
-                                type="button"
-                                onClick={() =>
-                                  handleUpdateQuestion(index, (old) => ({
-                                    ...old,
-                                    imageUrl: undefined,
-                                  }))
-                                }
-                                className="inline-flex items-center gap-1 text-xs font-semibold text-rose-600 hover:text-rose-700 cursor-pointer"
-                              >
-                                <X className="w-3.5 h-3.5" />
-                                <span>Xoá ảnh</span>
-                              </button>
-                            </div>
-                            <img
-                              src={q.imageUrl}
-                              alt={`Ảnh câu ${index + 1}`}
-                              loading="lazy"
-                              decoding="async"
-                              referrerPolicy="no-referrer"
-                              className="max-h-48 rounded-lg border border-slate-200 bg-white p-1 object-contain"
-                            />
-                          </div>
-                        )}
-
-                        {/* Data Table (Bảng số liệu) Editor */}
-                        <div>
-                          <QuestionTableEditor
-                            tableData={q.tableData}
-                            onChange={(nextTable) =>
-                              handleUpdateQuestion(index, (old) => ({
-                                ...old,
-                                tableData: nextTable,
-                              }))
-                            }
-                          />
-                        </div>
-
-                        {/* Auto-Expanding Options for Single-Choice */}
-                        {qType === 'single' && (
-                          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                            {OPTION_KEYS.map((optKey) => {
-                              const isMarkedCorrect = q.correctAnswer === optKey;
-
-                              return (
-                                <div key={optKey} className="flex items-start gap-2.5">
-                                  <button
-                                    type="button"
-                                    onClick={() =>
-                                      handleUpdateQuestion(index, (old) => ({
-                                        ...old,
-                                        correctAnswer: optKey,
-                                      }))
-                                    }
-                                    title={`Chọn ${optKey} làm đáp án đúng`}
-                                    className={`w-6 h-6 mt-1.5 rounded-full text-xs font-bold flex items-center justify-center shrink-0 cursor-pointer transition-colors ${
-                                      isMarkedCorrect
-                                        ? 'bg-[#2563eb] text-white'
-                                        : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
-                                    }`}
-                                  >
-                                    {optKey}
-                                  </button>
-                                  <AutoResizeTextarea
-                                    aria-label={`Phương án ${optKey} câu ${index + 1}`}
-                                    value={q.options[optKey]}
-                                    onChange={(e) =>
-                                      handleUpdateQuestion(index, (old) => ({
-                                        ...old,
-                                        options: {
-                                          ...old.options,
-                                          [optKey]: e.target.value,
-                                        },
-                                      }))
-                                    }
-                                    placeholder={`Phương án ${optKey}...`}
-                                    className="w-full rounded-xl border border-slate-200 px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                                  />
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {/* Auto-Expanding Options with 2 boxes (Đúng / Sai) for Multiple-Choice (Đúng/Sai) */}
-                        {qType === 'multiple' && (
-                          <div className="space-y-2.5">
-                            <div className="text-xs text-slate-500">
-                              Thiết lập đáp án <strong>Đúng</strong> hoặc <strong>Sai</strong> cho từng ý A, B, C, D:
-                            </div>
-                            {OPTION_KEYS.map((optKey) => {
-                              const isMarkedTrue = multiCorrectList.includes(optKey);
-
-                              return (
-                                <div
-                                  key={optKey}
-                                  className="flex flex-col sm:flex-row sm:items-start gap-2.5 p-2.5 rounded-xl border border-slate-200/80 bg-slate-50/40"
-                                >
-                                  <div className="flex items-start gap-2.5 flex-1">
-                                    <span
-                                      className={`w-6 h-6 mt-1 rounded-full text-xs font-bold flex items-center justify-center shrink-0 ${
-                                        isMarkedTrue
-                                          ? 'bg-[#22c55e] text-white'
-                                          : 'bg-rose-500 text-white'
-                                      }`}
-                                    >
-                                      {optKey}
-                                    </span>
-                                    <AutoResizeTextarea
-                                      aria-label={`Phương án ${optKey} câu ${index + 1}`}
-                                      value={q.options[optKey]}
-                                      onChange={(e) =>
-                                        handleUpdateQuestion(index, (old) => ({
-                                          ...old,
-                                          options: {
-                                            ...old.options,
-                                            [optKey]: e.target.value,
-                                          },
-                                        }))
-                                      }
-                                      placeholder={`Phát biểu ${optKey} (Đáp án đang chọn: ${isMarkedTrue ? 'ĐÚNG' : 'SAI'})...`}
-                                      className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                                    />
+                                    {/* Auto-Expanding Explanation Input */}
+                                    <div>
+                                      <AutoResizeTextarea
+                                        aria-label={`Giải thích câu ${index + 1}`}
+                                        value={q.explanation || ''}
+                                        onChange={(e) =>
+                                          handleUpdateQuestion(index, (old) => ({
+                                            ...old,
+                                            explanation: e.target.value,
+                                          }))
+                                        }
+                                        placeholder="Lời giải chi tiết (hiển thị sau khi nộp bài - không bắt buộc)..."
+                                        className="app-input w-full rounded-xl px-3 py-2 text-xs"
+                                      />
+                                    </div>
                                   </div>
-
-                                  <div className="flex items-center gap-1.5 shrink-0 self-end sm:self-center">
-                                    <button
-                                      type="button"
-                                      aria-label={`Đặt ý ${optKey} câu ${index + 1} là Đúng`}
-                                      aria-pressed={isMarkedTrue}
-                                      onClick={() =>
-                                        handleSetStatementTrueFalse(index, optKey, true)
-                                      }
-                                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                                        isMarkedTrue
-                                          ? 'bg-[#22c55e] border-[#16a34a] text-white shadow-2xs'
-                                          : 'bg-white border-slate-200 text-slate-600 hover:bg-emerald-50 hover:text-emerald-700'
-                                      }`}
-                                    >
-                                      Đúng
-                                    </button>
-                                    <button
-                                      type="button"
-                                      aria-label={`Đặt ý ${optKey} câu ${index + 1} là Sai`}
-                                      aria-pressed={!isMarkedTrue}
-                                      onClick={() =>
-                                        handleSetStatementTrueFalse(index, optKey, false)
-                                      }
-                                      className={`px-3 py-1.5 rounded-lg border text-xs font-bold transition-colors cursor-pointer ${
-                                        !isMarkedTrue
-                                          ? 'bg-rose-500 border-rose-600 text-white shadow-2xs'
-                                          : 'bg-white border-slate-200 text-slate-600 hover:bg-rose-50 hover:text-rose-700'
-                                      }`}
-                                    >
-                                      Sai
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        {qType === 'short' && (
-                          <div className="bg-amber-50/50 border border-amber-200/80 rounded-xl p-3 space-y-1.5">
-                            <label className="block text-xs font-bold text-amber-900">
-                              Đáp án điền từ / trả lời ngắn (Nếu có nhiều cách viết đúng, ngăn cách bằng dấu chấm phẩy `;`):
-                            </label>
-                            <AutoResizeTextarea
-                              aria-label={`Đáp án điền từ câu ${index + 1}`}
-                              value={q.shortAnswer || ''}
-                              onChange={(e) =>
-                                handleUpdateQuestion(index, (old) => ({
-                                  ...old,
-                                  shortAnswer: e.target.value,
-                                }))
+                                );
                               }
-                              placeholder="Ví dụ: 1995 hoặc Lê-nin; Lênin; Lenin"
-                              className="w-full rounded-xl border border-amber-300 bg-white px-3 py-2 text-xs font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                            />
-                          </div>
-                        )}
-
-                        {/* Auto-Expanding Explanation Input */}
-                        <div>
-                          <AutoResizeTextarea
-                            aria-label={`Giải thích câu ${index + 1}`}
-                            value={q.explanation || ''}
-                            onChange={(e) =>
-                              handleUpdateQuestion(index, (old) => ({
-                                ...old,
-                                explanation: e.target.value,
-                              }))
-                            }
-                            placeholder="Lời giải chi tiết (hiển thị sau khi nộp bài - không bắt buộc)..."
-                            className="w-full rounded-xl border border-slate-100 bg-slate-50 px-3 py-2 text-xs text-slate-600 focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
-                          />
+                            )
+                          )}
                         </div>
                       </div>
                     );
-                  })
-                )}
-              </div>
-            </div>
-          );
-        })}
-      </div>
+                  })}
+                </div>
 
                 <div className="flex flex-wrap items-center justify-between gap-4 pt-2">
                   <div className="flex flex-wrap items-center gap-2">
                     <button
                       type="button"
                       onClick={() => handleAddQuestion('single')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-slate-300 hover:bg-slate-50 text-xs font-bold text-slate-700 transition-colors cursor-pointer"
+                      className="app-btn-secondary inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl text-xs font-bold cursor-pointer"
                     >
-                      <Plus className="w-4 h-4" />
+                      <Plus className="w-4 h-4 text-[var(--accent-text)]" />
                       <span>Thêm câu Trắc nghiệm</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleAddQuestion('multiple')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50/60 hover:bg-indigo-100/70 text-xs font-bold text-indigo-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-indigo-200 bg-indigo-50/70 hover:bg-indigo-100/80 text-xs font-bold text-indigo-800 transition-colors cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Thêm câu Đúng/Sai (Nhiều lựa chọn)</span>
+                      <span>Thêm câu Đúng/Sai</span>
                     </button>
                     <button
                       type="button"
                       onClick={() => handleAddQuestion('short')}
-                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/70 text-xs font-bold text-amber-800 transition-colors cursor-pointer"
+                      className="inline-flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-amber-200 bg-amber-50/70 hover:bg-amber-100/80 text-xs font-bold text-amber-800 transition-colors cursor-pointer"
                     >
                       <Plus className="w-4 h-4" />
-                      <span>Thêm câu Điền từ (Trả lời ngắn)</span>
+                      <span>Thêm câu Điền từ</span>
                     </button>
                   </div>
 
-                  <div className="flex flex-wrap items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-2.5">
                     <span
-                      className={`inline-flex items-center px-3 py-1.5 rounded-xl border text-xs font-bold tabular-nums ${
-                        usageRatio > 1 || questions.length > MAX_QUESTIONS
-                          ? 'bg-rose-50 border-rose-200 text-rose-700'
-                          : usageRatio > 0.7
-                          ? 'bg-amber-50 border-amber-200 text-amber-800'
-                          : 'bg-emerald-50 border-emerald-200 text-emerald-700'
-                      }`}
+                      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl border font-mono-num text-xs font-bold ${capacityBadgeClass}`}
                     >
-                      Dung lượng đề: {estimatedKb} KB / {maxKb} KB
+                      {isOverSizeLimit ? (
+                        <AlertCircle className="w-3.5 h-3.5 shrink-0" />
+                      ) : (
+                        <CheckCircle2 className="w-3.5 h-3.5 shrink-0" />
+                      )}
+                      <span>
+                        {estimatedKb} / {maxKb} KB
+                      </span>
                     </span>
                     <button
                       type="button"
                       onClick={onCancel}
-                      className="px-4 py-2 rounded-xl border border-slate-300 text-slate-700 hover:bg-slate-50 text-xs font-semibold transition-colors cursor-pointer"
+                      className="app-btn-secondary px-4 py-2 rounded-xl text-xs font-semibold cursor-pointer"
                     >
                       Huỷ
                     </button>
@@ -1760,7 +1808,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       type="button"
                       disabled={isSaving || isOverSizeLimit}
                       onClick={() => void handleFinalSave(false)}
-                      className="px-4 py-2 rounded-xl bg-white hover:bg-slate-50 disabled:opacity-50 disabled:cursor-not-allowed border border-slate-300 text-slate-800 text-xs font-bold transition-colors cursor-pointer"
+                      className="app-btn-secondary px-4 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
                     >
                       {isSaving ? 'Đang lưu...' : 'Lưu đề thi'}
                     </button>
@@ -1768,7 +1816,7 @@ export const CreateExamView: React.FC<CreateExamViewProps> = ({
                       type="button"
                       disabled={isSaving || isOverSizeLimit}
                       onClick={() => void handleFinalSave(true)}
-                      className="px-5 py-2 rounded-xl bg-[#2563eb] hover:bg-blue-700 disabled:opacity-50 disabled:cursor-not-allowed text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                      className="app-btn-primary px-5 py-2 rounded-xl disabled:opacity-50 disabled:cursor-not-allowed text-xs font-bold cursor-pointer"
                     >
                       {isSaving ? 'Đang lưu...' : 'Lưu & Làm bài ngay'}
                     </button>

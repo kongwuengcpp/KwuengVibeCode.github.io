@@ -50,24 +50,24 @@ export const QuestionDataTable: React.FC<QuestionDataTableProps> = ({
 
   return (
     <div
-      className={`my-3 rounded-xl border border-slate-200/90 bg-white shadow-2xs overflow-hidden ${className}`}
+      className={`my-3 rounded-xl border border-slate-200 app-surface overflow-hidden ${className}`}
     >
       {(tableData.title || tableData.unit) && (
-        <div className="px-4 py-2.5 bg-slate-50/90 border-b border-slate-200/80 flex flex-wrap items-center justify-between gap-2">
+        <div className="px-4 py-2.5 bg-slate-50 border-b border-slate-200 flex flex-wrap items-center justify-between gap-2">
           {tableData.title ? (
             <div className="text-xs sm:text-sm font-extrabold text-slate-800 flex items-center gap-1.5">
-              <Table2 className="w-4 h-4 text-[#2563eb] shrink-0" />
+              <Table2 className="w-4 h-4 text-[#1d4ed8] shrink-0" />
               <span>{tableData.title}</span>
             </div>
           ) : (
             <div className="text-xs font-bold text-slate-600 flex items-center gap-1.5">
-              <Table2 className="w-3.5 h-3.5 text-[#2563eb] shrink-0" />
+              <Table2 className="w-3.5 h-3.5 text-[#1d4ed8] shrink-0" />
               <span>Bảng số liệu</span>
             </div>
           )}
 
           {tableData.unit && (
-            <span className="text-[11px] sm:text-xs font-semibold italic text-slate-600 bg-white px-2.5 py-0.5 rounded-md border border-slate-200/80">
+            <span className="text-[11px] sm:text-xs font-semibold italic text-slate-500">
               {tableData.unit}
             </span>
           )}
@@ -78,14 +78,14 @@ export const QuestionDataTable: React.FC<QuestionDataTableProps> = ({
         <table className="w-full border-collapse text-xs sm:text-sm">
           {headers.length > 0 && (
             <thead>
-              <tr className="bg-blue-50/70 text-slate-800 border-b border-slate-200">
+              <tr className="bg-blue-50/70 text-slate-900 border-b border-slate-200">
                 {Array.from({ length: colCount }, (_, cIdx) => {
                   const cellText = headers[cIdx] ?? '';
                   return (
                     <th
                       key={cIdx}
-                      className={`py-2.5 px-3.5 font-extrabold border-r last:border-r-0 border-slate-200/80 ${
-                        cIdx === 0 ? 'text-left' : 'text-center'
+                      className={`py-2.5 px-3.5 font-extrabold border-r last:border-r-0 border-slate-200 ${
+                        cIdx === 0 ? 'text-left' : 'text-center font-mono-num'
                       }`}
                     >
                       {cellText || `Cột ${cIdx + 1}`}
@@ -95,13 +95,13 @@ export const QuestionDataTable: React.FC<QuestionDataTableProps> = ({
               </tr>
             </thead>
           )}
-          <tbody className="divide-y divide-slate-200/80">
+          <tbody className="divide-y divide-slate-200">
             {rows.map((row, rIdx) => {
               const safeRow = Array.isArray(row) ? row : [];
               return (
                 <tr
                   key={rIdx}
-                  className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/50'}
+                  className={rIdx % 2 === 0 ? 'bg-white' : 'bg-slate-50/60'}
                 >
                   {Array.from({ length: colCount }, (_, cIdx) => {
                     const val = safeRow[cIdx] ?? '';
@@ -109,11 +109,11 @@ export const QuestionDataTable: React.FC<QuestionDataTableProps> = ({
                     return (
                       <td
                         key={cIdx}
-                        className={`py-2 px-3.5 border-r last:border-r-0 border-slate-200/70 text-slate-800 ${
+                        className={`py-2 px-3.5 border-r last:border-r-0 border-slate-200/80 text-slate-800 ${
                           cIdx === 0
-                            ? 'font-semibold text-left bg-slate-50/30'
+                            ? 'font-semibold text-left'
                             : isNum
-                            ? 'text-center tabular-nums font-medium'
+                            ? 'text-center font-mono-num font-medium'
                             : 'text-center'
                         }`}
                       >
@@ -129,7 +129,7 @@ export const QuestionDataTable: React.FC<QuestionDataTableProps> = ({
       </div>
 
       {tableData.sourceNote && (
-        <div className="px-4 py-1.5 bg-slate-50/70 border-t border-slate-200/70 text-[11px] italic text-slate-500 text-right">
+        <div className="px-4 py-1.5 bg-slate-50 border-t border-slate-200 text-[11px] italic text-slate-500 text-right">
           ({tableData.sourceNote})
         </div>
       )}
@@ -171,7 +171,7 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
       <button
         type="button"
         onClick={handleInitDefaultTable}
-        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/60 hover:bg-blue-100/70 text-[#2563eb] text-xs font-semibold transition-colors cursor-pointer"
+        className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-blue-200 bg-blue-50/70 hover:bg-blue-100/70 text-[#1d4ed8] text-xs font-bold transition-colors cursor-pointer"
       >
         <Table2 className="w-3.5 h-3.5" />
         <span>Thêm bảng số liệu</span>
@@ -278,11 +278,11 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
   };
 
   return (
-    <div className="mt-3 rounded-2xl border border-blue-200/90 bg-blue-50/30 p-3.5 sm:p-4 space-y-3">
+    <div className="mt-3 rounded-xl border border-blue-200/80 bg-blue-50/30 p-3.5 sm:p-4 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2 text-xs font-extrabold text-[#2563eb] uppercase tracking-wide">
+        <div className="flex items-center gap-2 text-xs font-extrabold text-[#1d4ed8] uppercase tracking-wide">
           <Table2 className="w-4 h-4" />
-          <span>Bảng Số Liệu Đính Kèm Câu Hỏi ({rows.length} dòng × {colCount} cột)</span>
+          <span>Bảng Số Liệu ({rows.length} dòng × {colCount} cột)</span>
         </div>
 
         <div className="flex flex-wrap items-center gap-1.5">
@@ -293,17 +293,17 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
               setPasteFeedback('');
               setPasteBoxOpen((prev) => !prev);
             }}
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-[#2563eb] text-xs font-bold transition-colors cursor-pointer"
+            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-blue-50 border border-blue-200 text-[#1d4ed8] text-xs font-bold transition-colors cursor-pointer"
           >
             <ClipboardPaste className="w-3.5 h-3.5" />
-            <span>Dán nhanh từ Excel / Word / AI</span>
+            <span>Dán nhanh từ Excel / Word</span>
           </button>
 
           <button
             type="button"
             onClick={handleTranspose}
             title="Đảo hàng thành cột và ngược lại"
-            className="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-white hover:bg-slate-100 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+            className="app-btn-secondary inline-flex items-center gap-1 px-2.5 py-1 rounded-lg text-xs font-bold cursor-pointer"
           >
             <ArrowLeftRight className="w-3.5 h-3.5" />
             <span>Đảo hàng ↔ cột</span>
@@ -321,12 +321,12 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
       </div>
 
       {pasteBoxOpen && (
-        <div className="bg-white rounded-xl border border-blue-200 p-3 space-y-2.5">
+        <div className="app-surface rounded-xl border border-blue-200 p-3 space-y-2.5">
           <div className="flex items-center justify-between">
             <span className="text-xs font-bold text-slate-700 flex items-center gap-1.5">
-              <Sparkles className="w-3.5 h-3.5 text-[#2563eb]" />
+              <Sparkles className="w-3.5 h-3.5 text-[#1d4ed8]" />
               <span>
-                Copy bảng từ Excel, Word hoặc kết quả AI (`| Cột 1 | Cột 2 |`) rồi dán vào đây:
+                Copy bảng từ Excel, Word hoặc kết quả văn bản (`| Cột 1 | Cột 2 |`) rồi dán vào đây:
               </span>
             </span>
             <button
@@ -342,7 +342,7 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
             value={rawPasteText}
             onChange={(e) => setRawPasteText(e.target.value)}
             placeholder={`Bảng số liệu: Diện tích và dân số năm 2024\n(Đơn vị: triệu người)\n| Quốc gia | 2021 | 2022 | 2023 |\n| Việt Nam | 98,5 | 99,5 | 100,3 |\n| Thái Lan | 71,6 | 71,7 | 71,8 |`}
-            className="w-full rounded-lg border border-slate-300 p-2.5 text-xs font-mono text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+            className="app-input w-full rounded-lg p-2.5 text-xs font-mono"
           />
           {pasteFeedback && (
             <p className="text-xs text-rose-600 font-semibold">{pasteFeedback}</p>
@@ -351,14 +351,14 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
             <button
               type="button"
               onClick={() => setPasteBoxOpen(false)}
-              className="px-3 py-1.5 rounded-lg border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50 cursor-pointer"
+              className="app-btn-secondary px-3 py-1.5 rounded-lg text-xs font-semibold cursor-pointer"
             >
               Đóng
             </button>
             <button
               type="button"
               onClick={handleApplyPastedTable}
-              className="px-3.5 py-1.5 rounded-lg bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+              className="app-btn-primary px-3.5 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
             >
               Áp dụng vào bảng số liệu
             </button>
@@ -366,7 +366,6 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
         </div>
       )}
 
-      {/* Metadata fields: Title, Unit, Source */}
       <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
         <div>
           <label className="block text-[11px] font-bold text-slate-600 mb-1">
@@ -378,8 +377,8 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
             onChange={(e) =>
               onChange({ ...tableData, headers, rows, title: e.target.value })
             }
-            placeholder="VD: Bảng 1. Sản lượng lúa giai đoạn 2020-2023"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+            placeholder="VD: Bảng 1. Sản lượng lúa"
+            className="app-input w-full rounded-lg px-2.5 py-1.5 text-xs"
           />
         </div>
         <div>
@@ -393,7 +392,7 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
               onChange({ ...tableData, headers, rows, unit: e.target.value })
             }
             placeholder="VD: Đơn vị: triệu tấn / %"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+            className="app-input w-full rounded-lg px-2.5 py-1.5 text-xs"
           />
         </div>
         <div>
@@ -411,14 +410,13 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
                 sourceNote: e.target.value,
               })
             }
-            placeholder="VD: Nguồn: Niên giám thống kê 2024"
-            className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+            placeholder="VD: Nguồn: Niên giám thống kê"
+            className="app-input w-full rounded-lg px-2.5 py-1.5 text-xs"
           />
         </div>
       </div>
 
-      {/* Editable Grid */}
-      <div className="overflow-x-auto bg-white rounded-xl border border-slate-200">
+      <div className="overflow-x-auto app-surface rounded-xl border border-slate-200">
         <table className="w-full border-collapse text-xs">
           <thead>
             <tr className="bg-slate-100 border-b border-slate-200">
@@ -433,7 +431,7 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
                       value={hText}
                       onChange={(e) => updateHeaderCell(cIdx, e.target.value)}
                       placeholder={`Tiêu đề cột ${cIdx + 1}`}
-                      className="w-full rounded-md border border-slate-300 bg-white px-2 py-1 text-xs font-extrabold text-slate-900 focus:outline-none focus:ring-2 focus:ring-[#2563eb]"
+                      className="app-input w-full rounded-md px-2 py-1 text-xs font-extrabold"
                     />
                     {colCount > 2 && (
                       <button
@@ -448,9 +446,7 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
                   </div>
                 </th>
               ))}
-              <th className="w-10 p-1 text-center text-slate-400 font-semibold">
-                Xoá
-              </th>
+              <th className="w-10 p-1 text-center text-slate-400 font-semibold">Xoá</th>
             </tr>
           </thead>
           <tbody className="divide-y divide-slate-200">
@@ -464,14 +460,10 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
                     <input
                       type="text"
                       value={row[cIdx] ?? ''}
-                      onChange={(e) =>
-                        updateRowCell(rIdx, cIdx, e.target.value)
-                      }
-                      placeholder={
-                        cIdx === 0 ? `Chỉ tiêu ${rIdx + 1}` : 'Số liệu...'
-                      }
-                      className={`w-full rounded-md border border-slate-200 bg-white px-2 py-1 text-xs text-slate-800 focus:outline-none focus:ring-2 focus:ring-[#2563eb] ${
-                        cIdx === 0 ? 'font-semibold' : 'text-center tabular-nums'
+                      onChange={(e) => updateRowCell(rIdx, cIdx, e.target.value)}
+                      placeholder={cIdx === 0 ? `Chỉ tiêu ${rIdx + 1}` : 'Số liệu...'}
+                      className={`app-input w-full rounded-md px-2 py-1 text-xs ${
+                        cIdx === 0 ? 'font-semibold' : 'text-center font-mono-num'
                       }`}
                     />
                   </td>
@@ -493,23 +485,22 @@ export const QuestionTableEditor: React.FC<QuestionTableEditorProps> = ({
         </table>
       </div>
 
-      {/* Add Row / Add Column Footer */}
       <div className="flex flex-wrap items-center gap-2">
         <button
           type="button"
           onClick={handleAddRow}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          className="app-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5 text-[#2563eb]" />
+          <Plus className="w-3.5 h-3.5 text-[#1d4ed8]" />
           <span>Thêm dòng số liệu</span>
         </button>
 
         <button
           type="button"
           onClick={handleAddColumn}
-          className="inline-flex items-center gap-1 px-3 py-1.5 rounded-lg bg-white hover:bg-slate-50 border border-slate-200 text-slate-700 text-xs font-bold transition-colors cursor-pointer"
+          className="app-btn-secondary inline-flex items-center gap-1 px-3 py-1.5 rounded-lg text-xs font-bold cursor-pointer"
         >
-          <Plus className="w-3.5 h-3.5 text-[#2563eb]" />
+          <Plus className="w-3.5 h-3.5 text-[#1d4ed8]" />
           <span>Thêm cột</span>
         </button>
       </div>

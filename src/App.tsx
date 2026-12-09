@@ -37,9 +37,11 @@ import {
 import { fetchStaticExams, fetchStaticExamsBundle } from './utils/staticExams';
 import {
   GitHubSyncConfig,
+  GitHubSyncResult,
   loadGitHubSyncConfig,
   saveGitHubSyncConfig,
   pushExamsToGitHub,
+  formatSyncOutcomeFeedback,
 } from './utils/githubSync';
 
 const CreateExamView = lazy(() =>
@@ -78,8 +80,8 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
   render() {
     if (this.state.hasError) {
       return (
-        <main className="min-h-screen bg-[#f8fafc] flex items-center justify-center p-4">
-          <div className="max-w-md w-full bg-white rounded-3xl border border-slate-200 shadow-xl p-8 text-center space-y-4">
+        <main className="min-h-screen app-canvas flex items-center justify-center p-4">
+          <div className="max-w-md w-full app-card rounded-2xl p-8 text-center space-y-4">
             <div className="w-14 h-14 rounded-2xl bg-amber-50 border border-amber-200 text-amber-600 flex items-center justify-center mx-auto">
               <AlertTriangle className="w-7 h-7" />
             </div>
@@ -93,7 +95,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
               <button
                 type="button"
                 onClick={() => window.location.reload()}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold cursor-pointer"
+                className="app-btn-primary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 <RefreshCw className="w-3.5 h-3.5" />
                 <span>Tải lại trang</span>
@@ -104,7 +106,7 @@ class ErrorBoundary extends Component<ErrorBoundaryProps, ErrorBoundaryState> {
                   this.setState({ hasError: false, errorMessage: '' });
                   this.props.onResetToLibrary();
                 }}
-                className="inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl border border-slate-200 bg-white hover:bg-slate-100 text-slate-700 text-xs font-bold cursor-pointer"
+                className="app-btn-secondary inline-flex items-center gap-1.5 px-4 py-2.5 rounded-xl text-xs font-bold cursor-pointer"
               >
                 <ArrowLeft className="w-3.5 h-3.5" />
                 <span>Về thư viện</span>
@@ -446,13 +448,13 @@ export default function App() {
     []
   );
 
-  const handleSyncGitHub = useCallback(
+  const handleSyncGitHubDetailed = useCallback(
     async (
       customExams?: Exam[],
       customBranding?: SiteBranding,
       overrideCfg?: Partial<GitHubSyncConfig>,
       commitMsg?: string
-    ): Promise<boolean> => {
+    ): Promise<GitHubSyncResult> => {
       const listToPush = customExams ?? examsRef.current;
       const brandingToPush = customBranding ?? brandingRef.current;
       const cfg = overrideCfg
@@ -474,17 +476,35 @@ export default function App() {
             `✅ Đã đồng bộ ${res.count ?? listToPush.length} đề thi lên GitHub (${cfg.owner}/${cfg.repo}) thành công! Học sinh tải lại trang sẽ thấy ngay.`,
             5000
           );
-          return true;
+          return res;
         }
         showFeedback(
           `❌ Đồng bộ GitHub thất bại: ${res.error || 'Vui lòng kiểm tra lại Token.'}`
         );
-        return false;
+        return res;
       } finally {
         setIsSyncingGitHub(false);
       }
     },
     [handleUpdateGitHubConfig, showFeedback]
+  );
+
+  const handleSyncGitHub = useCallback(
+    async (
+      customExams?: Exam[],
+      customBranding?: SiteBranding,
+      overrideCfg?: Partial<GitHubSyncConfig>,
+      commitMsg?: string
+    ): Promise<boolean> => {
+      const res = await handleSyncGitHubDetailed(
+        customExams,
+        customBranding,
+        overrideCfg,
+        commitMsg
+      );
+      return res.ok;
+    },
+    [handleSyncGitHubDetailed]
   );
 
   const handleUpdateBranding = useCallback(
@@ -496,39 +516,51 @@ export default function App() {
       } catch {
         // ignore
       }
+      let githubAttempted = false;
+      let ghRes: GitHubSyncResult = { ok: false };
       if (githubConfigRef.current.token && githubConfigRef.current.autoSync) {
-        const ghOk = await handleSyncGitHub(
+        githubAttempted = true;
+        ghRes = await handleSyncGitHubDetailed(
           examsRef.current,
           updated,
           undefined,
           `Cập nhật thông tin trang (${updated.title})`
         );
-        void saveSiteBrandingToCloud(updated);
-        if (ghOk) return;
+        if (ghRes.ok) {
+          void saveSiteBrandingToCloud(updated);
+          return;
+        }
       }
       const res = await saveSiteBrandingToCloud(updated);
-      if (res.ok) {
-        showFeedback('✅ Đã lưu và đồng bộ thông tin trang lên Cloud.', 4000);
-      } else {
-        showFeedback(
-          `❌ Không thể lưu thông tin trang lên Cloud: ${res.error || 'Vui lòng thử lại.'}`
-        );
-      }
+      const outcome = formatSyncOutcomeFeedback({
+        actionLabel: 'cập nhật thông tin trang',
+        githubAttempted,
+        githubOk: ghRes.ok,
+        githubError: ghRes.error,
+        cloudOk: res.ok,
+        cloudError: res.error,
+        githubSuccessMessage: '✅ Đã lưu và đồng bộ thông tin trang lên GitHub.',
+        cloudOnlySuccessMessage: '✅ Đã lưu và đồng bộ thông tin trang lên Cloud.',
+      });
+      showFeedback(outcome.message, outcome.isError ? undefined : 4000);
     },
-    [handleSyncGitHub, showFeedback]
+    [handleSyncGitHubDetailed, showFeedback]
   );
 
   const handleRetrySyncExam = useCallback(
     async (exam: Exam) => {
       const canonicalId = sanitizeDocId(exam.id);
+      let githubAttempted = false;
+      let ghRes: GitHubSyncResult = { ok: false };
       if (githubConfigRef.current.token) {
-        const ghOk = await handleSyncGitHub(
+        githubAttempted = true;
+        ghRes = await handleSyncGitHubDetailed(
           examsRef.current,
           brandingRef.current,
           undefined,
           `Đồng bộ lại đề: ${exam.title}`
         );
-        if (ghOk) {
+        if (ghRes.ok) {
           pendingSaveExamIdsRef.current.delete(exam.id);
           pendingSaveExamIdsRef.current.delete(canonicalId);
           persistPendingSaveIds();
@@ -542,14 +574,20 @@ export default function App() {
         pendingSaveExamIdsRef.current.delete(canonicalId);
         persistPendingSaveIds();
         setCloudSynced(true);
-        showFeedback(`✅ Đã đồng bộ đề "${exam.title}" lên Cloud thành công!`, 4000);
-      } else {
-        showFeedback(
-          `❌ Đồng bộ lại đề "${exam.title}" thất bại: ${res.error || 'Lỗi không xác định'}`
-        );
       }
+      const outcome = formatSyncOutcomeFeedback({
+        actionLabel: `đồng bộ lại đề "${exam.title}"`,
+        githubAttempted,
+        githubOk: ghRes.ok,
+        githubError: ghRes.error,
+        cloudOk: res.ok,
+        cloudError: res.error,
+        githubSuccessMessage: `✅ Đã đồng bộ lại đề "${exam.title}" lên GitHub thành công!`,
+        cloudOnlySuccessMessage: `✅ Đã đồng bộ đề "${exam.title}" lên Cloud thành công!`,
+      });
+      showFeedback(outcome.message, outcome.isError ? undefined : 4000);
     },
-    [handleSyncGitHub, persistPendingSaveIds, showFeedback]
+    [handleSyncGitHubDetailed, persistPendingSaveIds, showFeedback]
   );
 
   const handleSyncCloud = useCallback(async () => {
@@ -557,14 +595,17 @@ export default function App() {
     showFeedback(null);
     try {
       // Nếu Admin đã cấu hình GitHub Token, ưu tiên đẩy thẳng lên GitHub để học sinh thấy ngay
+      let githubAttempted = false;
+      let ghRes: GitHubSyncResult = { ok: false };
       if (githubConfigRef.current.token) {
-        const ghOk = await handleSyncGitHub(
+        githubAttempted = true;
+        ghRes = await handleSyncGitHubDetailed(
           examsRef.current,
           brandingRef.current,
           undefined,
           `Đồng bộ toàn bộ ${examsRef.current.length} đề thi lên GitHub`
         );
-        if (ghOk) {
+        if (ghRes.ok) {
           pendingSaveExamIdsRef.current.clear();
           persistPendingSaveIds();
           void syncAllToCloud(examsRef.current, brandingRef.current);
@@ -577,10 +618,16 @@ export default function App() {
         pendingSaveExamIdsRef.current.clear();
         persistPendingSaveIds();
         setCloudSynced(true);
-        showFeedback(
-          `✅ Đã đồng bộ thành công ${res.count} đề thi và giao diện lên Cloud!`,
-          5000
-        );
+        const outcome = formatSyncOutcomeFeedback({
+          actionLabel: 'đồng bộ toàn bộ đề thi',
+          githubAttempted,
+          githubOk: ghRes.ok,
+          githubError: ghRes.error,
+          cloudOk: true,
+          githubSuccessMessage: `✅ Đã đồng bộ ${res.count} đề thi lên GitHub thành công!`,
+          cloudOnlySuccessMessage: `✅ Đã đồng bộ thành công ${res.count} đề thi và giao diện lên Cloud!`,
+        });
+        showFeedback(outcome.message, outcome.isError ? undefined : 5000);
       } else {
         for (const f of res.failed) {
           pendingSaveExamIdsRef.current.add(sanitizeDocId(f.id));
@@ -592,8 +639,9 @@ export default function App() {
         const brandingFail = res.brandingError
           ? ` · Giao diện: ${res.brandingError}`
           : '';
+        const ghPrefix = githubAttempted && !ghRes.ok ? `GitHub lỗi: ${ghRes.error} · ` : '';
         showFeedback(
-          `⚠️ Đồng bộ: ${res.count} đề thành công, ${res.failed.length} đề lỗi${firstFail}${brandingFail}`
+          `⚠️ ${ghPrefix}Cloud: ${res.count} đề thành công, ${res.failed.length} đề lỗi${firstFail}${brandingFail}`
         );
       }
     } catch (err) {
@@ -601,7 +649,7 @@ export default function App() {
     } finally {
       setIsSyncingCloud(false);
     }
-  }, [handleSyncGitHub, persistPendingSaveIds, showFeedback]);
+  }, [handleSyncGitHubDetailed, persistPendingSaveIds, showFeedback]);
 
   // Real-time Firestore listener for Site Branding (/settings/site_config): chỉ chạy khi dùng Firestore
   useEffect(() => {
@@ -1096,22 +1144,35 @@ export default function App() {
       githubConfigRef.current.autoSync;
 
     let githubSyncedOk = false;
+    let githubErrorMsg: string | undefined;
     if (hasGitHubAuto) {
-      githubSyncedOk = await handleSyncGitHub(
+      const ghRes = await handleSyncGitHubDetailed(
         nextExamsList,
         brandingRef.current,
         undefined,
         `Lưu đề thi: ${normalizedExam.title}`
       );
+      githubSyncedOk = ghRes.ok;
+      githubErrorMsg = ghRes.error;
     }
 
     const res = await saveExamToCloud(normalizedExam);
     if (!res.ok && !githubSyncedOk) {
       const errMsg = res.error || 'Không thể lưu đề thi lên Cloud.';
-      showFeedback(`❌ Không lưu được đề "${normalizedExam.title}" lên Cloud: ${errMsg}`);
+      const outcome = formatSyncOutcomeFeedback({
+        actionLabel: `lưu đề "${normalizedExam.title}"`,
+        githubAttempted: hasGitHubAuto,
+        githubOk: false,
+        githubError: githubErrorMsg,
+        cloudOk: false,
+        cloudError: errMsg,
+        githubSuccessMessage: '',
+        cloudOnlySuccessMessage: '',
+      });
+      showFeedback(outcome.message);
       return {
         ok: false,
-        error: errMsg,
+        error: hasGitHubAuto && githubErrorMsg ? `${githubErrorMsg} (Cloud: ${errMsg})` : errMsg,
         offlineAvailable: isOfflineErrorMessage(errMsg) || errMsg.includes('hạn mức'),
       };
     }
@@ -1133,14 +1194,17 @@ export default function App() {
     }
 
     setEditingExam(null);
-    if (githubSyncedOk) {
-      showFeedback(
-        `✅ Đã lưu đề "${normalizedExam.title}" và tự động cập nhật lên GitHub (${nextExamsList.length} đề)!`,
-        5000
-      );
-    } else {
-      showFeedback(`✅ Đã lưu đề thi "${normalizedExam.title}" lên Cloud thành công!`, 4500);
-    }
+    const saveOutcome = formatSyncOutcomeFeedback({
+      actionLabel: `lưu đề "${normalizedExam.title}"`,
+      githubAttempted: hasGitHubAuto,
+      githubOk: githubSyncedOk,
+      githubError: githubErrorMsg,
+      cloudOk: res.ok,
+      cloudError: res.error,
+      githubSuccessMessage: `✅ Đã lưu đề "${normalizedExam.title}" và tự động cập nhật lên GitHub (${nextExamsList.length} đề)!`,
+      cloudOnlySuccessMessage: `✅ Đã lưu đề thi "${normalizedExam.title}" lên Cloud thành công!`,
+    });
+    showFeedback(saveOutcome.message, saveOutcome.isError ? undefined : 5000);
 
     const base = getBasePathname();
     if (startImmediately) {
@@ -1205,24 +1269,35 @@ export default function App() {
       // ignore
     }
 
+    const hasGitHubAuto = Boolean(
+      githubConfigRef.current.token?.trim() && githubConfigRef.current.autoSync
+    );
     let githubDeletedOk = false;
-    if (githubConfigRef.current.token?.trim() && githubConfigRef.current.autoSync) {
-      githubDeletedOk = await handleSyncGitHub(
+    let githubDeleteError: string | undefined;
+    if (hasGitHubAuto) {
+      const ghRes = await handleSyncGitHubDetailed(
         remainingExams,
         brandingRef.current,
         undefined,
         `Xoá đề thi (${examId})`
       );
+      githubDeletedOk = ghRes.ok;
+      githubDeleteError = ghRes.error;
     }
 
     const res = await deleteExamFromCloud(examId);
     if (res.ok || githubDeletedOk) {
-      showFeedback(
-        githubDeletedOk
-          ? '🗑️ Đã xoá đề thi và tự động cập nhật lên GitHub!'
-          : '🗑️ Đã xoá vĩnh viễn đề thi khỏi thư viện và Cloud!',
-        4000
-      );
+      const deleteOutcome = formatSyncOutcomeFeedback({
+        actionLabel: 'xoá đề thi',
+        githubAttempted: hasGitHubAuto,
+        githubOk: githubDeletedOk,
+        githubError: githubDeleteError,
+        cloudOk: res.ok,
+        cloudError: res.error,
+        githubSuccessMessage: '🗑️ Đã xoá đề thi và tự động cập nhật lên GitHub!',
+        cloudOnlySuccessMessage: '🗑️ Đã xoá vĩnh viễn đề thi khỏi thư viện và Cloud!',
+      });
+      showFeedback(deleteOutcome.message, deleteOutcome.isError ? undefined : 4000);
     } else {
       deletedExamIdsRef.current.delete(examId);
       deletedExamIdsRef.current.delete(safeTarget);
@@ -1233,9 +1308,17 @@ export default function App() {
       } catch {
         // ignore
       }
-      showFeedback(
-        `❌ Không xóa được đề trên Cloud: ${res.error || 'Vui lòng kiểm tra kết nối mạng.'}`
-      );
+      const failOutcome = formatSyncOutcomeFeedback({
+        actionLabel: 'xoá đề thi',
+        githubAttempted: hasGitHubAuto,
+        githubOk: false,
+        githubError: githubDeleteError,
+        cloudOk: false,
+        cloudError: res.error,
+        githubSuccessMessage: '',
+        cloudOnlySuccessMessage: '',
+      });
+      showFeedback(failOutcome.message);
     }
   };
 
@@ -1321,14 +1404,17 @@ export default function App() {
       // ignore
     }
 
+    let githubAttempted = false;
+    let ghRes: GitHubSyncResult = { ok: false };
     if (githubConfigRef.current.token?.trim()) {
-      const ghOk = await handleSyncGitHub(
+      githubAttempted = true;
+      ghRes = await handleSyncGitHubDetailed(
         merged,
         nextBranding,
         undefined,
         `Nhập ${validImported.length} đề thi từ file JSON`
       );
-      if (ghOk) {
+      if (ghRes.ok) {
         void syncAllToCloud(merged, nextBranding);
         return;
       }
@@ -1339,17 +1425,24 @@ export default function App() {
       const res = await syncAllToCloud(merged, nextBranding);
       if (res.success) {
         setCloudSynced(true);
-        showFeedback(
-          `✅ Đã nhập và đồng bộ ${res.count} đề thi lên Cloud thành công!`,
-          5000
-        );
+        const importOutcome = formatSyncOutcomeFeedback({
+          actionLabel: `nhập ${res.count} đề thi`,
+          githubAttempted,
+          githubOk: ghRes.ok,
+          githubError: ghRes.error,
+          cloudOk: true,
+          githubSuccessMessage: `✅ Đã nhập và đồng bộ ${res.count} đề thi lên GitHub thành công!`,
+          cloudOnlySuccessMessage: `✅ Đã nhập và đồng bộ ${res.count} đề thi lên Cloud thành công!`,
+        });
+        showFeedback(importOutcome.message, importOutcome.isError ? undefined : 5000);
       } else {
         for (const f of res.failed) {
           pendingSaveExamIdsRef.current.add(sanitizeDocId(f.id));
         }
         persistPendingSaveIds();
+        const ghPrefix = githubAttempted && !ghRes.ok ? `GitHub lỗi: ${ghRes.error} · ` : '';
         showFeedback(
-          `⚠️ Nhập JSON: ${res.count} đề thành công, ${res.failed.length} đề lỗi${
+          `⚠️ ${ghPrefix}Nhập JSON: ${res.count} đề thành công, ${res.failed.length} đề lỗi${
             res.failed[0] ? ` (${res.failed[0].title}: ${res.failed[0].error})` : ''
           }`
         );
@@ -1379,7 +1472,7 @@ export default function App() {
       }}
     >
       <div
-        className={`min-h-screen flex flex-col bg-[#f8fafc] text-slate-900 ${
+        className={`min-h-screen flex flex-col app-canvas ${
           activeView === 'take-exam' && currentExam
             ? 'lg:h-screen lg:max-h-screen lg:overflow-hidden'
             : ''
@@ -1394,17 +1487,17 @@ export default function App() {
         >
           {activeView === 'forbidden' && (
             <main className="max-w-xl mx-auto px-4 py-20 text-center">
-              <div className="bg-white rounded-3xl border border-slate-200/80 shadow-md shadow-slate-200/40 p-10 space-y-5">
-                <div className="w-16 h-16 rounded-full bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
+              <div className="app-card rounded-2xl p-8 sm:p-10 space-y-5">
+                <div className="w-16 h-16 rounded-2xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center mx-auto">
                   <ShieldOff className="w-8 h-8" />
                 </div>
 
-                <h1 className="text-2xl sm:text-3xl font-extrabold text-slate-900 tracking-tight">
+                <h1 className="text-2xl sm:text-3xl font-extrabold text-[var(--text-primary)] tracking-tight">
                   bạn không nên ở đây
                 </h1>
 
                 {forbiddenReason && (
-                  <p className="text-sm text-slate-500 max-w-md mx-auto">
+                  <p className="text-sm text-[var(--text-muted)] max-w-md mx-auto">
                     {forbiddenReason}
                   </p>
                 )}
@@ -1413,7 +1506,7 @@ export default function App() {
                   <button
                     type="button"
                     onClick={handleCloseLibrary}
-                    className="inline-flex items-center gap-2 px-5 py-2.5 rounded-xl bg-[#2563eb] hover:bg-blue-700 text-white text-xs font-bold shadow-xs transition-colors cursor-pointer"
+                    className="app-btn-primary inline-flex items-center gap-2 px-5 py-2.5 rounded-xl text-xs font-bold transition-colors cursor-pointer"
                   >
                     <ArrowLeft className="w-4 h-4" />
                     <span>Quay về trang chính</span>
@@ -1477,6 +1570,7 @@ export default function App() {
           {activeView === 'take-exam' && currentExam && (
             <ExamTakeView
               exam={currentExam}
+              branding={branding}
               initialAttempt={reviewingAttempt}
               previewMode={previewMode}
               onCompleteAttempt={handleCompleteAttempt}
@@ -1492,7 +1586,7 @@ export default function App() {
           {activeView === 'create-exam' && isAdmin && (
             <Suspense
               fallback={
-                <div className="min-h-screen flex items-center justify-center bg-[#f8fafc] text-xs font-bold text-slate-600">
+                <div className="min-h-screen flex items-center justify-center app-canvas text-xs font-bold text-[var(--text-muted)]">
                   Đang tải công cụ tạo đề...
                 </div>
               }

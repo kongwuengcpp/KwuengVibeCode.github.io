@@ -4,6 +4,9 @@ import {
   utf8ToBase64,
   pushExamsToGitHub,
   describeGitHubError,
+  normalizeGitHubToken,
+  normalizeGitHubRepoParts,
+  formatSyncOutcomeFeedback,
 } from './githubSync';
 import { DEFAULT_SITE_BRANDING, Exam } from '../types/exam';
 
@@ -31,6 +34,22 @@ test('utf8ToBase64: encodes Vietnamese text accurately', () => {
   const encoded = utf8ToBase64(original);
   const decoded = Buffer.from(encoded, 'base64').toString('utf-8');
   assert.equal(decoded, original);
+});
+
+test('normalizeGitHubToken and normalizeGitHubRepoParts strip Bearer, quotes, URLs, and .git suffix', () => {
+  assert.equal(normalizeGitHubToken(' "Bearer ghp_abc123 " '), 'ghp_abc123');
+  assert.equal(normalizeGitHubToken("'github_pat_xyz'"), 'github_pat_xyz');
+  assert.deepEqual(
+    normalizeGitHubRepoParts(
+      'kongwuengcpp',
+      'https://github.com/kongwuengcpp/KwuengVibeCode.github.io.git'
+    ),
+    { owner: 'kongwuengcpp', repo: 'KwuengVibeCode.github.io' }
+  );
+  assert.deepEqual(
+    normalizeGitHubRepoParts('wrong', 'kongwuengcpp/KwuengVibeCode.github.io'),
+    { owner: 'kongwuengcpp', repo: 'KwuengVibeCode.github.io' }
+  );
 });
 
 test('pushExamsToGitHub: fetches existing SHA from directory listing and sends PUT commit', async () => {
@@ -92,7 +111,73 @@ test('pushExamsToGitHub: fetches existing SHA from directory listing and sends P
   assert.equal(decodedPayload.exams[0].title, 'Ôn Tập Lịch Sử 12 Giữa Kì 1');
 });
 
-test('describeGitHubError: returns clear Vietnamese message on 401 and 403', () => {
+test('pushExamsToGitHub: handles root-level filePath and recovers from 409 conflict with fresh SHA', async () => {
+  let putAttempts = 0;
+
+  const mockFetch: typeof fetch = async (input, init) => {
+    const url = String(input);
+    const method = init?.method || 'GET';
+
+    if (method === 'GET' && url.includes('/contents?ref=main')) {
+      const sha = putAttempts === 0 ? 'stale-sha-1' : 'fresh-sha-2';
+      return new Response(
+        JSON.stringify([{ name: 'exams.json', path: 'exams.json', sha }]),
+        { status: 200 }
+      );
+    }
+
+    if (method === 'PUT' && url.endsWith('/contents/exams.json')) {
+      putAttempts++;
+      const body = JSON.parse(String(init?.body || '{}')) as { sha?: string };
+      if (body.sha === 'stale-sha-1') {
+        return new Response(JSON.stringify({ message: 'Conflict' }), { status: 409 });
+      }
+      if (body.sha === 'fresh-sha-2') {
+        return new Response(JSON.stringify({ commit: { html_url: 'https://github.com/o/r/commit/ok' } }), {
+          status: 200,
+        });
+      }
+    }
+
+    return new Response(JSON.stringify({ message: 'Unexpected' }), { status: 500 });
+  };
+
+  const res = await pushExamsToGitHub(
+    [sampleExam],
+    DEFAULT_SITE_BRANDING,
+    {
+      token: 'Bearer "ghp_abc"',
+      owner: 'o',
+      repo: 'r',
+      branch: 'main',
+      filePath: 'exams.json',
+      autoSync: true,
+    },
+    'Sync root',
+    mockFetch
+  );
+
+  assert.equal(res.ok, true);
+  assert.equal(putAttempts, 2);
+});
+
+test('formatSyncOutcomeFeedback: preserves GitHub failure warning even when Cloud save succeeds', () => {
+  const outcome = formatSyncOutcomeFeedback({
+    actionLabel: 'lưu đề "Đề Sử"',
+    githubAttempted: true,
+    githubOk: false,
+    githubError: 'GitHub Token không hợp lệ hoặc đã hết hạn.',
+    cloudOk: true,
+    githubSuccessMessage: 'OK GitHub',
+    cloudOnlySuccessMessage: 'OK Cloud',
+  });
+  assert.equal(outcome.isError, true);
+  assert.match(outcome.message, /đồng bộ GitHub thất bại/i);
+  assert.match(outcome.message, /Token không hợp lệ/);
+});
+
+test('describeGitHubError: returns clear Vietnamese message on 401, 403, and 413', () => {
   assert.match(describeGitHubError(401, 'Bad credentials'), /Token không hợp lệ/);
   assert.match(describeGitHubError(403, 'Resource not accessible'), /quyền ghi/);
+  assert.match(describeGitHubError(413, 'Too large'), /100 MB/);
 });
