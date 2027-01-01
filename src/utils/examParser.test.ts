@@ -10,6 +10,8 @@ import {
   organizeQuestionsBySection,
   groupQuestionsIntoSections,
   shouldShowInstantFeedback,
+  isQuestionAnswerLocked,
+  collectRevealedQuestionLocks,
   parseRawTableText,
   transposeTableData,
 } from './examParser';
@@ -419,6 +421,88 @@ test('shouldShowInstantFeedback requires confirmation for multiple-choice and sh
     }),
     true
   );
+});
+
+test('isQuestionAnswerLocked and collectRevealedQuestionLocks prevent editing revealed answers', () => {
+  const qSingle = {
+    id: 'q1',
+    number: 1,
+    type: 'single' as const,
+    text: 'Câu trắc nghiệm',
+    options: { A: '1', B: '2', C: '3', D: '4' },
+    correctAnswer: 'A' as const,
+  };
+  const qMulti = {
+    id: 'q2',
+    number: 2,
+    type: 'multiple' as const,
+    text: 'Câu đúng sai',
+    options: { A: '1', B: '2', C: '3', D: '4' },
+    correctAnswer: 'A' as const,
+    correctAnswers: ['A' as const, 'C' as const],
+  };
+  const qShort = {
+    id: 'q3',
+    number: 3,
+    type: 'short' as const,
+    text: 'Câu điền từ',
+    options: { A: '', B: '', C: '', D: '' },
+    correctAnswer: 'A' as const,
+    shortAnswer: '1995',
+  };
+
+  // Normal exam mode (instantFeedback false) leaves unanswered and answered questions unlocked
+  assert.equal(
+    isQuestionAnswerLocked(qSingle, 'B', { isSubmitted: false, instantFeedback: false }),
+    false
+  );
+  // Instant feedback ON locks single-choice immediately once answered
+  assert.equal(
+    isQuestionAnswerLocked(qSingle, 'B', { isSubmitted: false, instantFeedback: true }),
+    true
+  );
+  // Instant feedback ON keeps single-choice unlocked if not answered yet
+  assert.equal(
+    isQuestionAnswerLocked(qSingle, undefined, { isSubmitted: false, instantFeedback: true }),
+    false
+  );
+  // Đúng/Sai and short-answer stay unlocked while selecting/typing before confirm
+  assert.equal(
+    isQuestionAnswerLocked(qMulti, { A: true }, { isSubmitted: false, instantFeedback: true, isConfirmed: false }),
+    false
+  );
+  assert.equal(
+    isQuestionAnswerLocked(qShort, '19', { isSubmitted: false, instantFeedback: true, isConfirmed: false }),
+    false
+  );
+  // Once confirmed in instant-feedback mode, Đúng/Sai and short-answer are locked
+  assert.equal(
+    isQuestionAnswerLocked(qMulti, { A: true }, { isSubmitted: false, instantFeedback: true, isConfirmed: true }),
+    true
+  );
+  assert.equal(
+    isQuestionAnswerLocked(qShort, '1995', { isSubmitted: false, instantFeedback: true, isConfirmed: true }),
+    true
+  );
+  // Explicitly locked question stays locked even if instantFeedback is toggled back OFF
+  assert.equal(
+    isQuestionAnswerLocked(qSingle, 'B', {
+      isSubmitted: false,
+      instantFeedback: false,
+      isExplicitlyLocked: true,
+    }),
+    true
+  );
+
+  // Toggling instantFeedback ON locks already-revealed answers only
+  const locks = collectRevealedQuestionLocks(
+    [qSingle, qMulti, qShort],
+    { q1: 'B', q2: { A: true }, q3: '1995' },
+    { q2: false, q3: true },
+    {},
+    true
+  );
+  assert.deepEqual(locks, { q1: true, q3: true });
 });
 
 test('supports 2-box Đúng/Sai questions including all-True and all-False answer keys', () => {

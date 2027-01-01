@@ -164,6 +164,57 @@ export function shouldShowInstantFeedback(
 }
 
 /**
+ * Determines whether a question's selected answer must be locked against further edits.
+ * Prevents changing an answer after its correctness / answer key has been revealed
+ * (either on final exam submit, or immediately in instant-feedback practice mode).
+ */
+export function isQuestionAnswerLocked(
+  question: Question,
+  userAnswer: UserAnswerValue | undefined,
+  state: {
+    isSubmitted: boolean;
+    instantFeedback: boolean;
+    isConfirmed?: boolean;
+    isExplicitlyLocked?: boolean;
+  }
+): boolean {
+  if (state.isSubmitted) return true;
+  if (state.isExplicitlyLocked) return true;
+  return shouldShowInstantFeedback(question, userAnswer, state);
+}
+
+/**
+ * Returns an updated lock map containing every question whose answer is revealed
+ * when instant feedback is enabled, so toggling instant feedback back OFF cannot
+ * unlock questions the student has already seen the answer to.
+ */
+export function collectRevealedQuestionLocks(
+  questions: readonly Question[],
+  answers: Record<string, UserAnswerValue>,
+  confirmedQuestions: Record<string, boolean>,
+  existingLocks: Record<string, boolean>,
+  instantFeedback: boolean
+): Record<string, boolean> {
+  if (!instantFeedback) return existingLocks;
+  let changed = false;
+  const next: Record<string, boolean> = { ...existingLocks };
+  for (const q of questions) {
+    if (next[q.id]) continue;
+    if (
+      shouldShowInstantFeedback(q, answers[q.id], {
+        isSubmitted: false,
+        instantFeedback: true,
+        isConfirmed: Boolean(confirmedQuestions[q.id]),
+      })
+    ) {
+      next[q.id] = true;
+      changed = true;
+    }
+  }
+  return changed ? next : existingLocks;
+}
+
+/**
  * Formats the correct answer of a question for display in feedback UI.
  */
 export function formatCorrectAnswerLabel(question: Question): string {

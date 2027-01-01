@@ -23,6 +23,7 @@ import {
   Moon,
   Sun,
   Layers,
+  Lock,
 } from 'lucide-react';
 import {
   DEFAULT_SITE_BRANDING,
@@ -48,6 +49,8 @@ import {
   isTrueFalseAnswerMap,
   organizeQuestionsBySection,
   shouldShowInstantFeedback,
+  isQuestionAnswerLocked,
+  collectRevealedQuestionLocks,
 } from '../utils/examParser';
 import { QuestionDataTable } from './QuestionDataTable';
 
@@ -66,6 +69,8 @@ interface SavedInProgressAttempt {
   examId: string;
   answers: Record<string, UserAnswerValue>;
   confirmedQuestions: Record<string, boolean>;
+  lockedQuestions?: Record<string, boolean>;
+  instantFeedback?: boolean;
   questionOrder: Array<{
     id: string;
     options: Record<OptionKey, string>;
@@ -98,6 +103,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
   const [confirmedQuestions, setConfirmedQuestions] = useState<Record<string, boolean>>(
     {}
   );
+  const [lockedQuestions, setLockedQuestions] = useState<Record<string, boolean>>({});
   const [shuffleQuestions, setShuffleQuestions] = useState<boolean>(
     Boolean(exam.shuffleQuestions)
   );
@@ -161,6 +167,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     if (initialAttempt) {
       setAnswers({ ...initialAttempt.answers });
       setConfirmedQuestions({});
+      setLockedQuestions({});
       setActiveQuestions(
         initialAttempt.questionsSnapshot && initialAttempt.questionsSnapshot.length > 0
           ? organizeQuestionsBySection(initialAttempt.questionsSnapshot)
@@ -183,6 +190,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
       );
       setAnswers({});
       setConfirmedQuestions({});
+      setLockedQuestions({});
       setIsSubmitted(false);
       setAttemptResult(null);
       setIsStarted(!previewMode);
@@ -267,6 +275,8 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
           examId: exam.id,
           answers,
           confirmedQuestions,
+          lockedQuestions,
+          instantFeedback,
           questionOrder: activeQuestions.map((q) => ({
             id: q.id,
             options: q.options,
@@ -293,6 +303,8 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     savedProgressToResume,
     answers,
     confirmedQuestions,
+    lockedQuestions,
+    instantFeedback,
     activeQuestions,
     shuffleQuestions,
     shuffleOptions,
@@ -357,10 +369,24 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
       setActiveQuestions(finalQuestions);
     }
     const restoredAnswers = saved.answers || {};
+    const restoredConfirmed = saved.confirmedQuestions || {};
+    const restoredInstant =
+      typeof saved.instantFeedback === 'boolean' ? saved.instantFeedback : instantFeedback;
+    const restoredLocks = collectRevealedQuestionLocks(
+      finalQuestions,
+      restoredAnswers,
+      restoredConfirmed,
+      saved.lockedQuestions || {},
+      restoredInstant
+    );
     setShuffleQuestions(Boolean(saved.shuffleQuestions));
     setShuffleOptions(Boolean(saved.shuffleOptions));
     setAnswers(restoredAnswers);
-    setConfirmedQuestions(saved.confirmedQuestions || {});
+    setConfirmedQuestions(restoredConfirmed);
+    setLockedQuestions(restoredLocks);
+    if (typeof saved.instantFeedback === 'boolean') {
+      setInstantFeedback(saved.instantFeedback);
+    }
     deadlineRef.current = saved.deadline;
     startTimeRef.current = saved.startedAt || Date.now();
     setRemainingSeconds(
@@ -399,6 +425,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     setSavedProgressToResume(null);
     setAnswers({});
     setConfirmedQuestions({});
+    setLockedQuestions({});
     const now = Date.now();
     startTimeRef.current = now;
     deadlineRef.current = now + exam.durationMinutes * 60 * 1000;
@@ -424,13 +451,40 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     deadlineRef.current = now + exam.durationMinutes * 60 * 1000;
   };
 
+  const handleToggleInstantFeedback = () => {
+    const next = !instantFeedback;
+    if (next && !isSubmitted) {
+      setLockedQuestions((prev) =>
+        collectRevealedQuestionLocks(activeQuestions, answers, confirmedQuestions, prev, true)
+      );
+    }
+    setInstantFeedback(next);
+  };
+
   const handleSelectSingleOption = (questionId: string, optionKey: OptionKey) => {
-    if (isSubmitted) return;
+    const targetQuestion = activeQuestions.find((q) => q.id === questionId);
+    if (!targetQuestion) return;
+    if (
+      isQuestionAnswerLocked(targetQuestion, answers[questionId], {
+        isSubmitted,
+        instantFeedback,
+        isConfirmed: Boolean(confirmedQuestions[questionId]),
+        isExplicitlyLocked: Boolean(lockedQuestions[questionId]),
+      })
+    ) {
+      return;
+    }
     ensureExamStarted();
     setAnswers((prev) => ({
       ...prev,
       [questionId]: optionKey,
     }));
+    if (instantFeedback) {
+      setLockedQuestions((prev) => ({
+        ...prev,
+        [questionId]: true,
+      }));
+    }
   };
 
   const handleSelectTrueFalseOption = (
@@ -438,7 +492,18 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     optionKey: OptionKey,
     value: boolean
   ) => {
-    if (isSubmitted) return;
+    const targetQuestion = activeQuestions.find((q) => q.id === questionId);
+    if (!targetQuestion) return;
+    if (
+      isQuestionAnswerLocked(targetQuestion, answers[questionId], {
+        isSubmitted,
+        instantFeedback,
+        isConfirmed: Boolean(confirmedQuestions[questionId]),
+        isExplicitlyLocked: Boolean(lockedQuestions[questionId]),
+      })
+    ) {
+      return;
+    }
     ensureExamStarted();
     setConfirmedQuestions((prev) => ({
       ...prev,
@@ -463,7 +528,18 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
   };
 
   const handleChangeShortAnswer = (questionId: string, value: string) => {
-    if (isSubmitted) return;
+    const targetQuestion = activeQuestions.find((q) => q.id === questionId);
+    if (!targetQuestion) return;
+    if (
+      isQuestionAnswerLocked(targetQuestion, answers[questionId], {
+        isSubmitted,
+        instantFeedback,
+        isConfirmed: Boolean(confirmedQuestions[questionId]),
+        isExplicitlyLocked: Boolean(lockedQuestions[questionId]),
+      })
+    ) {
+      return;
+    }
     ensureExamStarted();
     setConfirmedQuestions((prev) => ({
       ...prev,
@@ -476,13 +552,28 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
   };
 
   const handleConfirmQuestion = (question: Question) => {
-    if (isSubmitted) return;
+    if (
+      isQuestionAnswerLocked(question, answers[question.id], {
+        isSubmitted,
+        instantFeedback,
+        isConfirmed: Boolean(confirmedQuestions[question.id]),
+        isExplicitlyLocked: Boolean(lockedQuestions[question.id]),
+      })
+    ) {
+      return;
+    }
     if (!isQuestionAnswered(question, answers[question.id])) return;
     ensureExamStarted();
     setConfirmedQuestions((prev) => ({
       ...prev,
       [question.id]: true,
     }));
+    if (instantFeedback) {
+      setLockedQuestions((prev) => ({
+        ...prev,
+        [question.id]: true,
+      }));
+    }
   };
 
   const handleSubmitExam = () => {
@@ -525,6 +616,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     setActiveQuestions(nextExam.questions);
     setAnswers({});
     setConfirmedQuestions({});
+    setLockedQuestions({});
     setIsSubmitted(false);
     setAttemptResult(null);
     setResultFilter('all');
@@ -556,6 +648,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
     setActiveQuestions(nextExam.questions);
     setAnswers({});
     setConfirmedQuestions({});
+    setLockedQuestions({});
     setIsSubmitted(false);
     setAttemptResult(null);
     setIsStarted(true);
@@ -650,13 +743,16 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                   const hasAns = isQuestionAnswered(q, userAns);
                   const isCorr = isQuestionCorrect(q, userAns);
                   const isConf = Boolean(confirmedQuestions[q.id]);
+                  const isExplicitlyLocked = Boolean(lockedQuestions[q.id]);
                   const qType: QuestionType = q.type || 'single';
                   const needsConfirm = qType === 'multiple' || qType === 'short';
-                  const showEval = shouldShowInstantFeedback(q, userAns, {
-                    isSubmitted,
-                    instantFeedback,
-                    isConfirmed: isConf,
-                  });
+                  const showEval =
+                    isExplicitlyLocked ||
+                    shouldShowInstantFeedback(q, userAns, {
+                      isSubmitted,
+                      instantFeedback,
+                      isConfirmed: isConf,
+                    });
 
                   let btnClass =
                     'app-surface-subtle border-[var(--border-subtle)] text-[var(--text-secondary)] hover:border-[var(--accent-primary)] hover:text-[var(--accent-text)]';
@@ -898,7 +994,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                     Hiển thị kết quả ngay sau khi trả lời
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)]">
-                    Chế độ luyện tập · Chấm &amp; hiện giải ngay
+                    Chấm, hiện giải &amp; khóa đáp án đã chọn
                   </div>
                 </div>
                 <button
@@ -906,7 +1002,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                   role="switch"
                   aria-checked={instantFeedback}
                   aria-label="Hiển thị kết quả ngay sau khi trả lời (Mobile)"
-                  onClick={() => setInstantFeedback(!instantFeedback)}
+                  onClick={handleToggleInstantFeedback}
                   className={`w-10 h-5 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
                     instantFeedback ? 'bg-[var(--accent-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
@@ -1221,14 +1317,15 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                     Hiện kết quả ngay sau khi trả lời
                   </div>
                   <div className="text-[11px] text-[var(--text-muted)] truncate">
-                    Chế độ luyện tập · Chấm điểm ngay
+                    Chấm, hiện giải &amp; khóa đáp án đã chọn
                   </div>
                 </div>
                 <button
                   type="button"
                   role="switch"
                   aria-checked={instantFeedback}
-                  onClick={() => setInstantFeedback(!instantFeedback)}
+                  aria-label="Hiển thị kết quả ngay sau khi trả lời"
+                  onClick={handleToggleInstantFeedback}
                   className={`w-10 h-5 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
                     instantFeedback ? 'bg-[var(--accent-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                   }`}
@@ -1351,13 +1448,22 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                               const hasAnswered = isQuestionAnswered(question, userAnswer);
                               const isCorrect = isQuestionCorrect(question, userAnswer);
                               const isConfirmed = Boolean(confirmedQuestions[question.id]);
-                              const showAnswerFeedback = shouldShowInstantFeedback(
+                              const isExplicitlyLocked = Boolean(lockedQuestions[question.id]);
+                              const showAnswerFeedback =
+                                isExplicitlyLocked ||
+                                shouldShowInstantFeedback(question, userAnswer, {
+                                  isSubmitted,
+                                  instantFeedback,
+                                  isConfirmed,
+                                });
+                              const isAnswerLocked = isQuestionAnswerLocked(
                                 question,
                                 userAnswer,
                                 {
                                   isSubmitted,
                                   instantFeedback,
                                   isConfirmed,
+                                  isExplicitlyLocked,
                                 }
                               );
 
@@ -1434,6 +1540,15 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                             </span>
                                           </>
                                         )}
+                                        {isAnswerLocked && !isSubmitted && (
+                                          <span
+                                            className="ml-1 inline-flex items-center gap-1 px-1.5 py-0.5 rounded app-surface-recessed border border-[var(--border-subtle)] text-[10px] font-semibold text-[var(--text-muted)]"
+                                            title="Đáp án đã bị khóa sau khi hiện kết quả để tránh sửa lại"
+                                          >
+                                            <Lock className="w-2.5 h-2.5 shrink-0" />
+                                            <span>Đã khóa</span>
+                                          </span>
+                                        )}
                                       </span>
                                     )}
                                   </div>
@@ -1486,8 +1601,9 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                         const isSelected = userAnswer === optKey;
                                         const isCorrectOption = question.correctAnswer === optKey;
 
-                                        let rowStyle =
-                                          'border border-[var(--border-subtle)] app-surface-subtle hover:border-[var(--accent-primary)] text-[var(--text-primary)] rounded-xl px-3.5 py-3 sm:py-2.5';
+                                        let rowStyle = isAnswerLocked
+                                          ? 'border border-[var(--border-subtle)] app-surface-subtle text-[var(--text-primary)] rounded-xl px-3.5 py-3 sm:py-2.5'
+                                          : 'border border-[var(--border-subtle)] app-surface-subtle hover:border-[var(--accent-primary)] text-[var(--text-primary)] rounded-xl px-3.5 py-3 sm:py-2.5';
                                         let circleStyle = 'border-[var(--border-strong)] bg-[var(--bg-surface)]';
 
                                         if (showAnswerFeedback) {
@@ -1514,7 +1630,11 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                           <label
                                             key={optKey}
                                             className={`relative flex items-start justify-between gap-3 text-[14.5px] sm:text-[15px] min-h-[44px] transition-colors select-none ${
-                                              isSubmitted ? 'cursor-default' : 'cursor-pointer'
+                                              isSubmitted
+                                                ? 'cursor-default'
+                                                : isAnswerLocked
+                                                ? 'cursor-not-allowed'
+                                                : 'cursor-pointer'
                                             } ${rowStyle}`}
                                           >
                                             <div className="flex items-start gap-3 min-w-0 flex-1">
@@ -1523,7 +1643,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                                 name={`question-${question.id}`}
                                                 value={optKey}
                                                 checked={isSelected}
-                                                disabled={isSubmitted}
+                                                disabled={isAnswerLocked}
                                                 onChange={() =>
                                                   handleSelectSingleOption(question.id, optKey)
                                                 }
@@ -1659,7 +1779,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                             <div className="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
                                               <button
                                                 type="button"
-                                                disabled={isSubmitted}
+                                                disabled={isAnswerLocked}
                                                 aria-label={`Chọn Đúng cho ý ${optKey} câu ${question.number}`}
                                                 aria-pressed={userChoice === true}
                                                 onClick={() =>
@@ -1670,7 +1790,11 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                                   )
                                                 }
                                                 className={`flex-1 sm:flex-initial min-h-[38px] sm:min-h-0 px-4 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition-colors ${
-                                                  isSubmitted ? 'cursor-default' : 'cursor-pointer'
+                                                  isSubmitted
+                                                    ? 'cursor-default'
+                                                    : isAnswerLocked
+                                                    ? 'cursor-not-allowed'
+                                                    : 'cursor-pointer'
                                                 } ${trueBtnStyle}`}
                                               >
                                                 Đúng
@@ -1678,7 +1802,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
 
                                               <button
                                                 type="button"
-                                                disabled={isSubmitted}
+                                                disabled={isAnswerLocked}
                                                 aria-label={`Chọn Sai cho ý ${optKey} câu ${question.number}`}
                                                 aria-pressed={userChoice === false}
                                                 onClick={() =>
@@ -1689,7 +1813,11 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                                   )
                                                 }
                                                 className={`flex-1 sm:flex-initial min-h-[38px] sm:min-h-0 px-4 sm:px-3 py-1.5 sm:py-1 rounded-lg text-xs font-bold transition-colors ${
-                                                  isSubmitted ? 'cursor-default' : 'cursor-pointer'
+                                                  isSubmitted
+                                                    ? 'cursor-default'
+                                                    : isAnswerLocked
+                                                    ? 'cursor-not-allowed'
+                                                    : 'cursor-pointer'
                                                 } ${falseBtnStyle}`}
                                               >
                                                 Sai
@@ -1723,23 +1851,33 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                           <button
                                             type="button"
                                             aria-label={`Xác nhận câu ${question.number}`}
-                                            disabled={!hasAnswered || isConfirmed}
+                                            disabled={!hasAnswered || isConfirmed || isAnswerLocked}
                                             onClick={() => handleConfirmQuestion(question)}
                                             className={`w-full sm:w-auto min-h-[42px] sm:min-h-0 inline-flex items-center justify-center gap-1.5 px-4 py-2 sm:py-1.5 rounded-xl text-xs font-bold transition-colors ${
-                                              isConfirmed
+                                              isAnswerLocked
+                                                ? 'app-surface-recessed text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
+                                                : isConfirmed
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
                                                 : hasAnswered
                                                 ? 'app-btn-primary cursor-pointer'
                                                 : 'app-surface-recessed text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
                                             }`}
                                           >
-                                            <Check className="w-3.5 h-3.5" />
+                                            {isAnswerLocked ? (
+                                              <Lock className="w-3.5 h-3.5" />
+                                            ) : (
+                                              <Check className="w-3.5 h-3.5" />
+                                            )}
                                             <span>
-                                              {isConfirmed ? 'Đã xác nhận câu trả lời' : 'Xác nhận'}
+                                              {isAnswerLocked
+                                                ? 'Đã xác nhận & khóa đáp án'
+                                                : isConfirmed
+                                                ? 'Đã xác nhận câu trả lời'
+                                                : 'Xác nhận'}
                                             </span>
                                           </button>
 
-                                          {!isConfirmed && (
+                                          {!isConfirmed && !isAnswerLocked && (
                                             <span className="text-[11px] text-[var(--text-muted)]">
                                               {hasAnswered
                                                 ? 'Nhấn "Xác nhận" sau khi đã chọn xong Đúng/Sai cho các ý'
@@ -1758,19 +1896,27 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                         <input
                                           type="text"
                                           aria-label={`Điền đáp án câu ${question.number}`}
-                                          disabled={isSubmitted}
+                                          disabled={isAnswerLocked}
+                                          readOnly={isAnswerLocked}
                                           value={typeof userAnswer === 'string' ? userAnswer : ''}
                                           onChange={(e) =>
                                             handleChangeShortAnswer(question.id, e.target.value)
                                           }
                                           onKeyDown={(e) => {
-                                            if (e.key === 'Enter' && hasAnswered && !isConfirmed) {
+                                            if (
+                                              e.key === 'Enter' &&
+                                              hasAnswered &&
+                                              !isConfirmed &&
+                                              !isAnswerLocked
+                                            ) {
                                               e.preventDefault();
                                               handleConfirmQuestion(question);
                                             }
                                           }}
                                           placeholder="Nhập câu trả lời ngắn / từ cần điền..."
                                           className={`flex-1 min-h-[42px] rounded-xl border px-3.5 py-2 text-sm focus:outline-none ${
+                                            isAnswerLocked && !isSubmitted ? 'cursor-not-allowed ' : ''
+                                          }${
                                             showAnswerFeedback
                                               ? isCorrect
                                                 ? 'border-emerald-400 bg-emerald-50/70 text-emerald-900 font-semibold'
@@ -1783,23 +1929,35 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                                           <button
                                             type="button"
                                             aria-label={`Xác nhận câu ${question.number}`}
-                                            disabled={!hasAnswered || isConfirmed}
+                                            disabled={!hasAnswered || isConfirmed || isAnswerLocked}
                                             onClick={() => handleConfirmQuestion(question)}
                                             className={`min-h-[42px] inline-flex items-center justify-center gap-1.5 px-4 py-2 rounded-xl text-xs font-bold shrink-0 transition-colors ${
-                                              isConfirmed
+                                              isAnswerLocked
+                                                ? 'app-surface-recessed text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
+                                                : isConfirmed
                                                 ? 'bg-emerald-50 text-emerald-700 border border-emerald-200 cursor-default'
                                                 : hasAnswered
                                                 ? 'app-btn-primary cursor-pointer'
                                                 : 'app-surface-recessed text-[var(--text-muted)] border border-[var(--border-subtle)] cursor-not-allowed'
                                             }`}
                                           >
-                                            <Check className="w-3.5 h-3.5" />
-                                            <span>{isConfirmed ? 'Đã xác nhận' : 'Xác nhận'}</span>
+                                            {isAnswerLocked ? (
+                                              <Lock className="w-3.5 h-3.5" />
+                                            ) : (
+                                              <Check className="w-3.5 h-3.5" />
+                                            )}
+                                            <span>
+                                              {isAnswerLocked
+                                                ? 'Đã khóa'
+                                                : isConfirmed
+                                                ? 'Đã xác nhận'
+                                                : 'Xác nhận'}
+                                            </span>
                                           </button>
                                         )}
                                       </div>
 
-                                      {!isSubmitted && !isConfirmed && hasAnswered && (
+                                      {!isSubmitted && !isConfirmed && !isAnswerLocked && hasAnswered && (
                                         <div className="text-[11px] text-[var(--text-muted)]">
                                           Nhấn nút <strong>Xác nhận</strong> (hoặc phím <strong>Enter</strong>) để chốt câu trả lời
                                         </div>
@@ -1899,7 +2057,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                           Hiển thị kết quả ngay sau khi trả lời
                         </div>
                         <div className="text-[11px] text-[var(--text-muted)]">
-                          Chế độ luyện tập · Chấm &amp; hiện giải ngay
+                          Chấm, hiện giải &amp; khóa đáp án đã chọn
                         </div>
                       </div>
                       <button
@@ -1907,7 +2065,7 @@ export const ExamTakeView: React.FC<ExamTakeViewProps> = ({
                         role="switch"
                         aria-checked={instantFeedback}
                         aria-label="Hiển thị kết quả ngay sau khi trả lời"
-                        onClick={() => setInstantFeedback(!instantFeedback)}
+                        onClick={handleToggleInstantFeedback}
                         className={`w-10 h-5 rounded-full transition-colors p-0.5 cursor-pointer shrink-0 ${
                           instantFeedback ? 'bg-[var(--accent-primary)]' : 'bg-slate-300 dark:bg-slate-700'
                         }`}
