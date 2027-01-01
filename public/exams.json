@@ -1,5 +1,5 @@
 {
-  "updatedAt": "2027-01-01T03:47:02.146Z",
+  "updatedAt": "2027-01-01T03:47:22.604Z",
   "branding": {
     "title": "Tự do và tự lo(ọ)",
     "subtitle": "Hihihaha tikitaka gugugaga mudamuda",
@@ -10,7 +10,7 @@
     {
       "id": "exam-1798775221447",
       "examCode": "41447",
-      "title": "sinh 12 decuong ck1 2026 2027 chuan hoa loi giai",
+      "title": "Sinh Học 12 Cuối Kì 1",
       "category": "Sinh học",
       "durationMinutes": 90,
       "createdAt": "01/01/2027",
@@ -18,7 +18,7 @@
       "isFavorite": false,
       "shuffleQuestions": false,
       "shuffleOptions": false,
-      "sourceType": "docx",
+      "sourceType": "manual",
       "fileName": "sinh-12-decuong-ck1-2026-2027-chuan-hoa-loi-giai.docx",
       "questions": [
         {
